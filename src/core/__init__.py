@@ -1,11 +1,8 @@
 """Shared Polymock business logic."""
 
+from .analyze import build_schema_analysis_prompt
 from .context import build_context, normalize_target_options
-from .generation import (
-    build_generation_prompt,
-    build_schema_analysis_prompt,
-    generate_csv_files,
-)
+from .generation import build_generation_prompt, generate_csv_files
 from .inventory import create_file_inventory
 from .paths import validate_project_root
 from .population import create_population_sql, execute_population_sql
