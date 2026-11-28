@@ -77,9 +77,11 @@ icon source, and `assets/icon.png` is a 512px render of it.
   stored procedures can qualify. Unsupported and extensionless files remain false.
 - Preserve stable traversal order, avoidance of directory symlinks and junctions,
   and exclusion of the current inventory's output directory.
-- `analyze` validates context, resolves the project root through elicitation,
-  creates `.polymock/`, and returns the inventory path, count, context, and schema
-  analysis prompt for the host agent to write `.polymock/schema.md`. The bundled
+- `analyze` takes no arguments. It resolves the project root through elicitation,
+  creates `.polymock/`, and returns the project root, inventory path, count, and
+  schema analysis prompt for the host agent to write `.polymock/schema.md`. It
+  always analyzes the whole project schema, so it accepts no objective or context
+  values. The bundled
   `.schemaignore` excludes `.polymock/` artifacts from the inventory and continues
   to exclude legacy `.sandboxer/` folders. New runs use `.polymock/`; existing
   `.sandboxer/` artifacts are not migrated automatically.
