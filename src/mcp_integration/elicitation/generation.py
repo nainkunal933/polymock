@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 from core import copy_procedure_files, normalize_target_options, normalize_values
 
 from ._common import _remove_elicitation_metadata
-from .project_root import ProjectRootInput
 
 
 class GenerationTargetInput(BaseModel):
@@ -59,9 +58,10 @@ def request_generation_target(
     """Validate the inputs, then honor values["target"] or ask the user for a target.
 
     Options are the target_procedures names that map to at least one procedure.
+    project_root is already validated and absolute: generate's argument type
+    runs validate_project_root before any resolver.
     """
     try:
-        resolved_root = ProjectRootInput(project_root=project_root)
         targets = [target for target, paths in target_procedures.items() if paths]
         if not targets:
             raise ValueError("No target in target_procedures has a creation procedure file.")
@@ -92,7 +92,7 @@ def request_generation_target(
     )
     return Elicit(
         "Choose the table or collection to target in the project at: "
-        f"{resolved_root.project_root}",
+        f"{project_root}",
         choice_model,
     )
 
@@ -115,20 +115,20 @@ def resolve_generation_target(
 
     Resolvers can run again when MCP requests resume. The copier reuses identical
     files, so preparing the same generation again preserves staged files.
+    project_root is already validated and absolute (see request_generation_target).
     """
     try:
-        resolved_root = ProjectRootInput(project_root=project_root)
         if selection.target not in target_procedures:
             raise ValueError(
                 f"No procedure file mapping supplied for target: {selection.target}"
             )
         copied_files = copy_procedure_files(
-            Path(resolved_root.project_root), target_procedures[selection.target]
+            Path(project_root), target_procedures[selection.target]
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return PreparedGeneration(
-        project_root=resolved_root.project_root,
+        project_root=project_root,
         target=selection.target,
         copied_files=tuple(str(path) for path in copied_files),
     )
