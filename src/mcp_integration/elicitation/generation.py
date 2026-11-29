@@ -8,7 +8,14 @@ from mcp.server.mcpserver import Elicit, Resolve
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 
-from core import copy_procedure_files, normalize_target_options, normalize_values
+from core import (
+    ProjectSchema,
+    copy_procedure_files,
+    load_project_schema,
+    normalize_target_options,
+    normalize_values,
+)
+from core.schemas import DataModel
 
 from ._common import _remove_elicitation_metadata
 
@@ -97,26 +104,42 @@ def request_generation_target(
     )
 
 
+def resolve_project_schema(project_root: str) -> ProjectSchema:
+    """Load and validate .polymock/schema.json before any generation question.
+
+    project_root is already validated and absolute (see request_generation_target).
+    """
+    try:
+        return load_project_schema(Path(project_root))
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+
+
 @dataclass(frozen=True, slots=True)
 class PreparedGeneration:
-    """Staged procedures for the selected target."""
+    """Staged procedures and schema.json classification for the selected target."""
 
     project_root: str
     target: str
+    data_model: DataModel | None
+    engine: str | None
     copied_files: tuple[str, ...]
 
 
 def resolve_generation_target(
     project_root: str,
     target_procedures: dict[str, list[str]],
+    project_schema: Annotated[ProjectSchema, Resolve(resolve_project_schema)],
     selection: Annotated[GenerationTargetInput, Resolve(request_generation_target)],
 ) -> PreparedGeneration:
-    """Stage the selected target's procedures before asking for a record count.
+    """Read the selected target's data model and engine from schema.json, then stage.
 
+    Both are None when the target is not in schema.json.
     Resolvers can run again when MCP requests resume. The copier reuses identical
     files, so preparing the same generation again preserves staged files.
     project_root is already validated and absolute (see request_generation_target).
     """
+    schema_target = project_schema.targets.get(selection.target)
     try:
         if selection.target not in target_procedures:
             raise ValueError(
@@ -130,6 +153,8 @@ def resolve_generation_target(
     return PreparedGeneration(
         project_root=project_root,
         target=selection.target,
+        data_model=schema_target.data_model if schema_target else None,
+        engine=schema_target.engine if schema_target else None,
         copied_files=tuple(str(path) for path in copied_files),
     )
 

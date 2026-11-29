@@ -7,7 +7,7 @@ here are the contract: their JSON Schema is rendered into the analysis prompt,
 and the same models validate the file when it is loaded.
 """
 
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -15,6 +15,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    ValidationError,
     field_validator,
     model_validator,
 )
@@ -124,3 +125,22 @@ class ProjectSchema(_SchemaModel):
 def project_schema_json_schema() -> dict[str, object]:
     """Return the JSON Schema the host agent must follow for schema.json."""
     return ProjectSchema.model_json_schema()
+
+
+def load_project_schema(project_root: Path) -> ProjectSchema:
+    """Load and validate <project_root>/.polymock/schema.json.
+
+    Raise ValueError naming the file when it is missing, unreadable, or does not
+    match ProjectSchema, so callers can ask for analyze to be run again.
+    """
+    path = project_root / ".polymock" / "schema.json"
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError as error:
+        raise ValueError(f"{path} is missing; run analyze to create it.") from error
+    except OSError as error:
+        raise ValueError(f"{path} cannot be read: {error}") from error
+    try:
+        return ProjectSchema.model_validate_json(text)
+    except ValidationError as error:
+        raise ValueError(f"{path} is invalid; run analyze again.\n{error}") from error
