@@ -1,7 +1,9 @@
 """Schema analysis prompt for the MCP analyze tool."""
 
 from importlib.resources import files
+import json
 
+from .schema_file import project_schema_json_schema
 from .schemas import DataModel
 
 
@@ -30,4 +32,5 @@ def build_schema_analysis_prompt(
         data_models="\n".join(
             f"- `{model.value}`: {descriptions[model]}" for model in DataModel
         ),
+        schema_file_json_schema=json.dumps(project_schema_json_schema(), indent=2),
     )
