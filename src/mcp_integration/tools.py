@@ -42,6 +42,9 @@ def analyze(
     create/insert interfaces in Population and listing other procedures briefly
     under Procedure references. Database metadata records data models, engines,
     and source-declared database names without selecting a target database.
+    The prompt also has the agent write .polymock/schema.json, a machine-readable
+    companion (targets, create procedures, keys, and relationships) that must
+    validate against the JSON Schema included in the prompt.
     The bundled .schemaignore excludes matching files and prunes directories.
     Eligibility marks schema candidates by extension; file contents are not scanned.
     """

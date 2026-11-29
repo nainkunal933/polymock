@@ -92,5 +92,30 @@ and out of the procedure files supplied to generate for copying.
 Keep the document concise: use compact tables, state shared behavior once, and
 record per-operation differences. Do not copy source bodies or repeat schema
 tables. Report missing definitions, unsupported assumptions, and unresolved issues.
-Write only .polymock/schema.md. Do not execute database commands or include
-diagrams.
+Do not include diagrams.
+
+Then write .polymock/schema.json relative to the project root: the
+machine-readable companion that Polymock code reads to generate data. Derive it
+from the same inspection as schema.md; the two must agree. Replace any existing
+schema.json completely. It must be one JSON object that validates against this
+JSON Schema:
+
+```json
+{schema_file_json_schema}
+```
+
+- Include every table or collection documented under Structure as a target,
+  keyed by the same exact source-qualified name used in schema.md.
+- data_model, engine, and database follow Database metadata for that target. Use
+  null for database when no name is declared; never infer one.
+- create_procedures lists only the create/insert sources documented under
+  Population, as root-relative forward-slash paths. Use [] when none exist.
+- primary_key and foreign_keys record only source-verified keys and
+  relationships. Set declared to false for inferred relationships. Set
+  parameters to the create procedure input parameters, without @, that supply
+  the child fields, or null when no create procedure supplies them.
+- If a required value cannot be established from source, omit that target and
+  report it under unresolved issues in schema.md rather than guessing.
+
+Write only .polymock/schema.md and .polymock/schema.json. Do not execute
+database commands.

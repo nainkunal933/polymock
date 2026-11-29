@@ -101,6 +101,17 @@ icon source, and `assets/icon.png` is a 512px render of it.
   read/update/delete details with references, including shared behavior specific
   to those operations. Inspect creation bodies fully and other operations only
   enough to verify their classification and references, never by filename alone.
+  The same prompt has the agent write `.polymock/schema.json`, replacing any
+  existing file. Its contract is the Pydantic `ProjectSchema` model in
+  `src/core/schema_file.py`, whose JSON Schema is rendered into the prompt:
+  `version` (1), `databases`, and `targets` keyed by exact source-qualified names.
+  Each target records `data_model`, `engine`, optional `database`,
+  root-relative `create_procedures`, `primary_key`, and `foreign_keys` (child
+  `columns`, parent `references` and `referenced_columns`, optional create
+  procedure `parameters`, `nullable`, and `declared`). Unknown fields, mismatched
+  key lengths, unsafe paths, and references to unknown targets fail validation.
+  Targets whose required values cannot be established are omitted and reported in
+  `schema.md`. `generate` does not read `schema.json` yet.
   Before calling `generate`, the host agent reads Database metadata and Structure
   in `.polymock/schema.md` for actual table/collection names. `generate` takes no
   data model or engine arguments; Database metadata stays in `schema.md` only.
