@@ -13,6 +13,7 @@ from core import (
     create_population_sql,
     execute_population_sql,
     generate_csv_files,
+    normalize_values,
 )
 from core.schemas import DataModel
 
@@ -21,11 +22,11 @@ from .elicitation import (
     PreparedGeneration,
     ProjectRootInput,
     RecordCountInput,
-    prepare_generation,
     request_docker_container,
     request_docker_context,
-    resolve_record_count,
+    resolve_generation_target,
     resolve_project_root,
+    resolve_record_count,
 )
 
 
@@ -59,22 +60,20 @@ def analyze(
 
 
 def generate(
-    objective: str,
     project_root: str,
     data_model: DataModel,
     engine: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)],
-    target_options: list[str],
     target_procedures: dict[str, list[str]],
-    prepared: Annotated[PreparedGeneration, Resolve(prepare_generation)],
+    generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
     count: Annotated[RecordCountInput, Resolve(resolve_record_count)],
     values: dict[str, str] | None = None,
 ) -> dict[str, object]:
     """Select a target, stage creation procedures, and resolve a record count.
 
     Before calling, use the project_root returned by analyze. Read Database
-    metadata and Structure in .polymock/schema.md to prepare target_options from
-    actual table or collection names, preserving qualified names and excluding
-    descriptive headings. Supply the source-verified data_model enum value and
+    metadata and Structure in .polymock/schema.md for the actual table or
+    collection names, preserving qualified names and excluding descriptive
+    headings. Supply the source-verified data_model enum value and
     engine from Database metadata for those targets. Both arguments are required;
     engine is trimmed and must be non-empty. If the project has multiple models
     or engines, group targets into separate calls with one model/engine pair per
@@ -85,7 +84,11 @@ def generate(
     Read Population to identify each target's existing
     create/insert procedure source files. Supply target_procedures as a mapping
     from those exact target names to root-relative source paths; use an empty list
-    when no creation procedures exist. Exclude read/update/delete procedures,
+    when no creation procedures exist. Targets are the names that map to at least
+    one procedure. If the user's request names one, pass that exact target name as
+    values["target"] (e.g. "dbo.User" for "the user table") and the target
+    question is skipped; a name that matches no target fails without asking.
+    Otherwise the user chooses the target. Exclude read/update/delete procedures,
     including any detailed in older schema.md files. Procedure references are
     guidance only. Do not include schema definitions or application methods.
     If schema.md is missing, request analyze instead of inventing options or paths.
@@ -100,7 +103,7 @@ def generate(
     copying succeeds, ask how many records to create: 10, 50, 100, or Custom.
     Custom requests a positive whole number with no upper limit. Decline/cancel
     aborts completion without a default count; already copied files remain.
-    Return project_root, target, objective, values, copied_files (destination
+    Return project_root, target, values, copied_files (destination
     paths, including reused copies), integer record_count, and csv_files.
     After count acceptance, Python uses Faker to generate that many data rows per
     copied SQL Server Create procedure. CSV columns follow input parameter names
@@ -111,16 +114,15 @@ def generate(
     """
     try:
         csv_files = generate_csv_files(
-            [Path(path) for path in prepared.copied_files], count.record_count
+            [Path(path) for path in generation_target.copied_files], count.record_count
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {
-        "project_root": prepared.project_root,
-        "target": prepared.target,
-        "objective": prepared.context.objective,
-        "values": dict(prepared.context.values),
-        "copied_files": list(prepared.copied_files),
+        "project_root": generation_target.project_root,
+        "target": generation_target.target,
+        "values": normalize_values(values),
+        "copied_files": list(generation_target.copied_files),
         "record_count": count.record_count,
         "csv_files": [str(path) for path in csv_files],
     }

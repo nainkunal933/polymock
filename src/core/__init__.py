@@ -1,7 +1,7 @@
 """Shared Polymock business logic."""
 
 from .analyze import build_schema_analysis_prompt
-from .context import build_context, normalize_target_options
+from .context import build_context, normalize_target_options, normalize_values
 from .generation import build_generation_prompt, generate_csv_files
 from .inventory import create_file_inventory
 from .paths import validate_project_root
@@ -22,5 +22,6 @@ __all__ = [
     "execute_population_sql",
     "generate_csv_files",
     "normalize_target_options",
+    "normalize_values",
     "validate_project_root",
 ]

@@ -14,15 +14,19 @@ def build_context(
     if not normalized_objective:
         raise ValueError("A sandbox objective is required.")
 
-    normalized_values = {
+    return SandboxContext(
+        objective=normalized_objective,
+        values=normalize_values(values),
+    )
+
+
+def normalize_values(values: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Trim context keys and values, dropping entries with a blank key or value."""
+    return {
         key.strip(): value.strip()
         for key, value in (values or {}).items()
         if key.strip() and value.strip()
     }
-    return SandboxContext(
-        objective=normalized_objective,
-        values=normalized_values,
-    )
 
 
 def normalize_target_options(target_options: list[str]) -> list[str]:

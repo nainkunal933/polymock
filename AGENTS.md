@@ -102,7 +102,7 @@ icon source, and `assets/icon.png` is a 512px render of it.
   to those operations. Inspect creation bodies fully and other operations only
   enough to verify their classification and references, never by filename alone.
   Before calling `generate`, the host agent reads Database metadata and Structure
-  in `.polymock/schema.md` to prepare actual table/collection `target_options`.
+  in `.polymock/schema.md` for actual table/collection names.
   It supplies required `data_model` (a DataModel enum value) and `engine`
   (a trimmed, non-empty string) for those targets. Group targets into separate
   calls for different model/engine pairs; resolve undetermined classifications
@@ -114,8 +114,13 @@ icon source, and `assets/icon.png` is a 512px render of it.
   root-relative create/insert procedure file paths (empty lists for targets without
   creation procedures). Exclude read/update/delete procedures even when older
   documents detail them in Population; Procedure references are guidance only.
-  `generate` validates the root without folder elicitation, trims and deduplicates
-  the non-empty options, and elicits one of them. After selection,
+  There is no separate options argument: `generate` validates the root without
+  folder elicitation, derives the options from `target_procedures` names that map
+  to at least one procedure (trimmed and deduplicated; none fails). A target
+  supplied as `values["target"]` (trimmed; an exact match, or one
+  case-insensitive match) skips target elicitation; a name matching no option
+  raises a tool error listing the options, without asking. Otherwise the tool
+  elicits one of the options. After selection,
   Python copies only that target's mapped files unchanged into
   `.polymock/generate/`, preserving filenames. Sources and destinations are
   validated before copying; identical existing copies are reused, while missing
@@ -127,9 +132,12 @@ icon source, and `assets/icon.png` is a 512px render of it.
   asking. Otherwise, only after copying succeeds, the tool asks for a record
   count with ordered choices 10, 50, 100, and Custom. Custom asks for a positive
   whole number with no application-imposed upper limit. Decline/cancel aborts
-  completion without a default count; staged files remain. Preparation is a resolver
-  dependency of count elicitation and reuses identical files on MCP retries.
-  The tool returns `project_root`, `target`, `objective`, `values`, `copied_files`
+  completion without a default count; staged files remain. Staging the target
+  (`resolve_generation_target`, injected into `generate` as `generation_target`)
+  is a resolver dependency of count elicitation and reuses identical files on MCP
+  retries.
+  There is no objective argument. The tool returns `project_root`, `target`,
+  `values` (trimmed, blank entries dropped), `copied_files`
   (destination paths, including reused copies), integer `record_count`, and
   `csv_files`. After count acceptance, Python uses Faker to stream exactly that
   many data rows per copied SQL Server Create procedure into CSV files beside
@@ -142,8 +150,8 @@ icon source, and `assets/icon.png` is a 512px render of it.
   Table relationships and application-specific hash formats are not inferred.
   Each CSV is named `<procedure stem>.csv`, with numeric suffixes on repeat runs
   to preserve existing files. Incomplete outputs are removed on failure.
-  The count comes from `values["record_count"]` or elicitation, not a separate
-  tool argument. The tool does not
+  The target and count come from `values["target"]` and `values["record_count"]`
+  or elicitation, not separate tool arguments. The tool does not
   parse schema.md, scan for related files, return a prompt, or execute SQL.
   No arbitrary option-count limit is imposed.
   Changes to tool arguments, return fields, CSV format, or content-scanning
