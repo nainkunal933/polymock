@@ -111,7 +111,10 @@ icon source, and `assets/icon.png` is a 512px render of it.
   procedure `parameters`, `nullable`, and `declared`). Unknown fields, mismatched
   key lengths, unsafe paths, and references to unknown targets fail validation.
   Targets whose required values cannot be established are omitted and reported in
-  `schema.md`. `generate` does not read `schema.json` yet.
+  `schema.md`. `generate` loads `schema.json` with `load_project_schema()` and
+  reads the selected target's `data_model` and `engine` into its staged target
+  (None when the target is absent); it does not use them yet. Procedure paths
+  still come from `target_procedures`.
   Before calling `generate`, the host agent reads Database metadata and Structure
   in `.polymock/schema.md` for actual table/collection names. `generate` takes no
   data model or engine arguments; Database metadata stays in `schema.md` only.
