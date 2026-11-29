@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal, Mapping
+from typing import Annotated, Literal
 
 from mcp.server.mcpserver import Elicit, Resolve
 from mcp.server.mcpserver.exceptions import ToolError
@@ -13,7 +13,6 @@ from core import (
     copy_procedure_files,
     load_project_schema,
     normalize_target_options,
-    normalize_values,
 )
 from core.schemas import DataModel
 
@@ -34,17 +33,15 @@ class GenerationTargetInput(BaseModel):
     )
 
 
-TARGET_VALUE_KEY = "target"
+def supplied_target(target: str | None, options: list[str]) -> str | None:
+    """Return the option named by generate's target, or None when it was not supplied.
 
-
-def supplied_target(values: Mapping[str, str] | None, options: list[str]) -> str | None:
-    """Return the option named by values["target"], or None when it was not supplied.
-
-    An exact match wins; otherwise a single case-insensitive match is accepted.
-    A supplied name that matches no option raises a tool error listing the options.
+    The name is trimmed; a blank name counts as not supplied. An exact match
+    wins; otherwise a single case-insensitive match is accepted. A supplied name
+    that matches no option raises a tool error listing the options.
     """
-    raw = normalize_values(values).get(TARGET_VALUE_KEY)
-    if raw is None:
+    raw = target.strip() if target else ""
+    if not raw:
         return None
     if raw in options:
         return raw
@@ -52,33 +49,33 @@ def supplied_target(values: Mapping[str, str] | None, options: list[str]) -> str
     if len(matches) == 1:
         return matches[0]
     raise ToolError(
-        f"values[{TARGET_VALUE_KEY!r}] {raw!r} is not a generation target; "
-        f"choose one of: {', '.join(options)}."
+        f"target {raw!r} is not a generation target; choose one of: {', '.join(options)}."
     )
 
 
 def request_generation_target(
     project_root: str,
     target_procedures: dict[str, list[str]],
-    values: dict[str, str] | None = None,
+    target: str | None = None,
 ) -> GenerationTargetInput | Elicit[GenerationTargetInput]:
-    """Validate the inputs, then honor values["target"] or ask the user for a target.
+    """Validate the inputs, then honor generate's target or ask the user for one.
 
     Options are the target_procedures names that map to at least one procedure.
     project_root is already validated and absolute: generate's argument type
-    runs validate_project_root before any resolver.
+    runs validate_project_root before any resolver. target is generate's
+    optional argument, received by name.
     """
     try:
-        targets = [target for target, paths in target_procedures.items() if paths]
+        targets = [name for name, paths in target_procedures.items() if paths]
         if not targets:
             raise ValueError("No target in target_procedures has a creation procedure file.")
         options = normalize_target_options(targets)
     except ValueError as error:
         raise ToolError(str(error)) from error
 
-    target = supplied_target(values, options)
-    if target is not None:
-        return GenerationTargetInput(target=target)
+    chosen = supplied_target(target, options)
+    if chosen is not None:
+        return GenerationTargetInput(target=chosen)
 
     def validate_target(value: str) -> str:
         if value not in options:
@@ -130,7 +127,7 @@ def resolve_generation_target(
     project_root: str,
     target_procedures: dict[str, list[str]],
     project_schema: Annotated[ProjectSchema, Resolve(resolve_project_schema)],
-    selection: Annotated[GenerationTargetInput, Resolve(request_generation_target)],
+    resolved_target: Annotated[GenerationTargetInput, Resolve(request_generation_target)],
 ) -> PreparedGeneration:
     """Read the selected target's data model and engine from schema.json, then stage.
 
@@ -139,20 +136,20 @@ def resolve_generation_target(
     files, so preparing the same generation again preserves staged files.
     project_root is already validated and absolute (see request_generation_target).
     """
-    schema_target = project_schema.targets.get(selection.target)
+    schema_target = project_schema.targets.get(resolved_target.target)
     try:
-        if selection.target not in target_procedures:
+        if resolved_target.target not in target_procedures:
             raise ValueError(
-                f"No procedure file mapping supplied for target: {selection.target}"
+                f"No procedure file mapping supplied for target: {resolved_target.target}"
             )
         copied_files = copy_procedure_files(
-            Path(project_root), target_procedures[selection.target]
+            Path(project_root), target_procedures[resolved_target.target]
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return PreparedGeneration(
         project_root=project_root,
-        target=selection.target,
+        target=resolved_target.target,
         data_model=schema_target.data_model if schema_target else None,
         engine=schema_target.engine if schema_target else None,
         copied_files=tuple(str(path) for path in copied_files),
@@ -181,31 +178,16 @@ class RecordCountInput(BaseModel):
     )
 
 
-RECORD_COUNT_VALUE_KEY = "record_count"
-
-
-def supplied_record_count(values: Mapping[str, str] | None) -> int | None:
-    """Return a context-supplied record count, or None when it was not supplied.
-
-    Keys and values are trimmed like other context values; blank values count as
-    not supplied. A supplied value must be a positive whole number.
-    """
-    raw = normalize_values(values).get(RECORD_COUNT_VALUE_KEY)
-    if raw is None:
-        return None
-    if not (raw.isascii() and raw.isdigit()) or int(raw) < 1:
-        raise ToolError(
-            f"values[{RECORD_COUNT_VALUE_KEY!r}] must be a positive whole number; got {raw!r}."
-        )
-    return int(raw)
-
-
 def request_record_count_choice(
     generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
-    values: dict[str, str] | None = None,
+    record_count: int | None = None,
 ) -> RecordCountChoice | None | Elicit[RecordCountChoice]:
-    """Offer record-count choices after staging, unless context supplies a count."""
-    if supplied_record_count(values) is not None:
+    """Offer record-count choices after staging, unless generate's record_count is set.
+
+    record_count is generate's optional argument, received by name and already
+    validated as a positive whole number.
+    """
+    if record_count is not None:
         return None
     return Elicit(
         f"How many records would you like to create for {generation_target.target}? "
@@ -216,12 +198,11 @@ def request_record_count_choice(
 
 def resolve_record_count(
     choice: Annotated[RecordCountChoice | None, Resolve(request_record_count_choice)],
-    values: dict[str, str] | None = None,
+    record_count: int | None = None,
 ) -> RecordCountInput | Elicit[RecordCountInput]:
-    """Honor a context-supplied count, resolve a preset, or ask for a custom count."""
-    count = supplied_record_count(values)
-    if count is not None:
-        return RecordCountInput(record_count=count)
+    """Honor generate's record_count, resolve a preset, or ask for a custom count."""
+    if record_count is not None:
+        return RecordCountInput(record_count=record_count)
     if choice is None or choice.choice == "Custom":
         return Elicit(
             "How many records would you like to create? Enter a positive whole number.",
