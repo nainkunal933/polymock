@@ -5,7 +5,7 @@ from typing import Annotated
 
 from mcp.server.mcpserver import Resolve
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import StringConstraints
+from pydantic import AfterValidator
 
 from core import (
     build_schema_analysis_prompt,
@@ -14,8 +14,8 @@ from core import (
     execute_population_sql,
     generate_csv_files,
     normalize_values,
+    validate_project_root,
 )
-from core.schemas import DataModel
 
 from .elicitation import (
     DockerChoiceInput,
@@ -60,9 +60,7 @@ def analyze(
 
 
 def generate(
-    project_root: str,
-    data_model: DataModel,
-    engine: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)],
+    project_root: Annotated[str, AfterValidator(validate_project_root)],
     target_procedures: dict[str, list[str]],
     generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
     count: Annotated[RecordCountInput, Resolve(resolve_record_count)],
@@ -73,14 +71,7 @@ def generate(
     Before calling, use the project_root returned by analyze. Read Database
     metadata and Structure in .polymock/schema.md for the actual table or
     collection names, preserving qualified names and excluding descriptive
-    headings. Supply the source-verified data_model enum value and
-    engine from Database metadata for those targets. Both arguments are required;
-    engine is trimmed and must be non-empty. If the project has multiple models
-    or engines, group targets into separate calls with one model/engine pair per
-    call. If classification is undetermined, resolve it from source or user input
-    before calling rather than guessing. These arguments carry classification
-    metadata; generation still uses SQL Server procedures and does not dispatch
-    strategies based on these values yet.
+    headings. Generation uses SQL Server procedures.
     Read Population to identify each target's existing
     create/insert procedure source files. Supply target_procedures as a mapping
     from those exact target names to root-relative source paths; use an empty list
@@ -119,7 +110,7 @@ def generate(
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {
-        "project_root": generation_target.project_root,
+        "project_root": project_root,
         "target": generation_target.target,
         "values": normalize_values(values),
         "copied_files": list(generation_target.copied_files),
