@@ -8,12 +8,7 @@ from mcp.server.mcpserver import Elicit, Resolve
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 
-from core import (
-    SandboxContext,
-    build_context,
-    copy_procedure_files,
-    normalize_target_options,
-)
+from core import copy_procedure_files, normalize_target_options, normalize_values
 
 from ._common import _remove_elicitation_metadata
 from .project_root import ProjectRootInput
@@ -33,16 +28,50 @@ class GenerationTargetInput(BaseModel):
     )
 
 
+TARGET_VALUE_KEY = "target"
+
+
+def supplied_target(values: Mapping[str, str] | None, options: list[str]) -> str | None:
+    """Return the option named by values["target"], or None when it was not supplied.
+
+    An exact match wins; otherwise a single case-insensitive match is accepted.
+    A supplied name that matches no option raises a tool error listing the options.
+    """
+    raw = normalize_values(values).get(TARGET_VALUE_KEY)
+    if raw is None:
+        return None
+    if raw in options:
+        return raw
+    matches = [option for option in options if option.casefold() == raw.casefold()]
+    if len(matches) == 1:
+        return matches[0]
+    raise ToolError(
+        f"values[{TARGET_VALUE_KEY!r}] {raw!r} is not a generation target; "
+        f"choose one of: {', '.join(options)}."
+    )
+
+
 def request_generation_target(
     project_root: str,
-    target_options: list[str],
-) -> Elicit[GenerationTargetInput]:
-    """Validate the supplied inputs and ask the user to select a target."""
+    target_procedures: dict[str, list[str]],
+    values: dict[str, str] | None = None,
+) -> GenerationTargetInput | Elicit[GenerationTargetInput]:
+    """Validate the inputs, then honor values["target"] or ask the user for a target.
+
+    Options are the target_procedures names that map to at least one procedure.
+    """
     try:
         resolved_root = ProjectRootInput(project_root=project_root)
-        options = normalize_target_options(target_options)
+        targets = [target for target, paths in target_procedures.items() if paths]
+        if not targets:
+            raise ValueError("No target in target_procedures has a creation procedure file.")
+        options = normalize_target_options(targets)
     except ValueError as error:
         raise ToolError(str(error)) from error
+
+    target = supplied_target(values, options)
+    if target is not None:
+        return GenerationTargetInput(target=target)
 
     def validate_target(value: str) -> str:
         if value not in options:
@@ -70,20 +99,17 @@ def request_generation_target(
 
 @dataclass(frozen=True, slots=True)
 class PreparedGeneration:
-    """Validated context and staged procedures for the selected target."""
+    """Staged procedures for the selected target."""
 
     project_root: str
     target: str
-    context: SandboxContext
     copied_files: tuple[str, ...]
 
 
-def prepare_generation(
-    objective: str,
+def resolve_generation_target(
     project_root: str,
     target_procedures: dict[str, list[str]],
     selection: Annotated[GenerationTargetInput, Resolve(request_generation_target)],
-    values: dict[str, str] | None = None,
 ) -> PreparedGeneration:
     """Stage the selected target's procedures before asking for a record count.
 
@@ -91,7 +117,6 @@ def prepare_generation(
     files, so preparing the same generation again preserves staged files.
     """
     try:
-        context = build_context(objective, values)
         resolved_root = ProjectRootInput(project_root=project_root)
         if selection.target not in target_procedures:
             raise ValueError(
@@ -105,7 +130,6 @@ def prepare_generation(
     return PreparedGeneration(
         project_root=resolved_root.project_root,
         target=selection.target,
-        context=context,
         copied_files=tuple(str(path) for path in copied_files),
     )
 
@@ -141,14 +165,7 @@ def supplied_record_count(values: Mapping[str, str] | None) -> int | None:
     Keys and values are trimmed like other context values; blank values count as
     not supplied. A supplied value must be a positive whole number.
     """
-    raw = next(
-        (
-            value.strip()
-            for key, value in (values or {}).items()
-            if key.strip() == RECORD_COUNT_VALUE_KEY and value.strip()
-        ),
-        None,
-    )
+    raw = normalize_values(values).get(RECORD_COUNT_VALUE_KEY)
     if raw is None:
         return None
     if not (raw.isascii() and raw.isdigit()) or int(raw) < 1:
@@ -159,14 +176,14 @@ def supplied_record_count(values: Mapping[str, str] | None) -> int | None:
 
 
 def request_record_count_choice(
-    prepared: Annotated[PreparedGeneration, Resolve(prepare_generation)],
+    generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
     values: dict[str, str] | None = None,
 ) -> RecordCountChoice | None | Elicit[RecordCountChoice]:
     """Offer record-count choices after staging, unless context supplies a count."""
     if supplied_record_count(values) is not None:
         return None
     return Elicit(
-        f"How many records would you like to create for {prepared.target}? "
+        f"How many records would you like to create for {generation_target.target}? "
         "Choose 10, 50, 100, or Custom to enter another positive whole number.",
         RecordCountChoice,
     )
