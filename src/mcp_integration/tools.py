@@ -5,7 +5,7 @@ from typing import Annotated
 
 from mcp.server.mcpserver import Resolve
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import AfterValidator
+from pydantic import AfterValidator, Field
 
 from core import (
     build_schema_analysis_prompt,
@@ -13,7 +13,6 @@ from core import (
     create_population_sql,
     execute_population_sql,
     generate_csv_files,
-    normalize_values,
     validate_project_root,
 )
 
@@ -66,8 +65,9 @@ def generate(
     project_root: Annotated[str, AfterValidator(validate_project_root)],
     target_procedures: dict[str, list[str]],
     generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
-    count: Annotated[RecordCountInput, Resolve(resolve_record_count)],
-    values: dict[str, str] | None = None,
+    resolved_record_count: Annotated[RecordCountInput, Resolve(resolve_record_count)],
+    target: Annotated[str | None, Field(description="Exact target name the user asked for, e.g. dbo.User. Omit if not stated.")] = None,
+    record_count: Annotated[int | None, Field(ge=1, description="Number of records the user asked for. Omit if not stated.")] = None,
 ) -> dict[str, object]:
     """Select a target, stage creation procedures, and resolve a record count.
 
@@ -80,9 +80,9 @@ def generate(
     from those exact target names to root-relative source paths; use an empty list
     when no creation procedures exist. Targets are the names that map to at least
     one procedure. If the user's request names one, pass that exact target name as
-    values["target"] (e.g. "dbo.User" for "the user table") and the target
-    question is skipped; a name that matches no target fails without asking.
-    Otherwise the user chooses the target. Exclude read/update/delete procedures,
+    target (e.g. "dbo.User" for "the user table") and the target question is
+    skipped; a name that matches no target fails without asking. Otherwise the
+    user chooses the target. Exclude read/update/delete procedures,
     including any detailed in older schema.md files. Procedure references are
     guidance only. Do not include schema definitions or application methods.
     If schema.md is missing, request analyze instead of inventing options or paths.
@@ -92,12 +92,12 @@ def generate(
     staged files are not deleted. Identical copies are reused; missing sources
     and filename/content conflicts fail without replacing existing files.
     If the user has already stated how many records to create, pass it as
-    values["record_count"] (a positive whole number, e.g. "10") and the count
-    question is skipped; an invalid value fails without asking. Otherwise, once
+    record_count (a positive whole number, e.g. 10) and the count question is
+    skipped; an invalid value fails without asking. Otherwise, once
     copying succeeds, ask how many records to create: 10, 50, 100, or Custom.
     Custom requests a positive whole number with no upper limit. Decline/cancel
     aborts completion without a default count; already copied files remain.
-    Return project_root, target, values, copied_files (destination
+    Return project_root, target, copied_files (destination
     paths, including reused copies), integer record_count, and csv_files.
     After count acceptance, Python uses Faker to generate that many data rows per
     copied SQL Server Create procedure. CSV columns follow input parameter names
@@ -108,16 +108,16 @@ def generate(
     """
     try:
         csv_files = generate_csv_files(
-            [Path(path) for path in generation_target.copied_files], count.record_count
+            [Path(path) for path in generation_target.copied_files],
+            resolved_record_count.record_count,
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {
         "project_root": project_root,
         "target": generation_target.target,
-        "values": normalize_values(values),
         "copied_files": list(generation_target.copied_files),
-        "record_count": count.record_count,
+        "record_count": resolved_record_count.record_count,
         "csv_files": [str(path) for path in csv_files],
     }
 

@@ -126,8 +126,8 @@ icon source, and `assets/icon.png` is a 512px render of it.
   There is no separate options argument: `generate` validates the root without
   folder elicitation, derives the options from `target_procedures` names that map
   to at least one procedure (trimmed and deduplicated; none fails). A target
-  supplied as `values["target"]` (trimmed; an exact match, or one
-  case-insensitive match) skips target elicitation; a name matching no option
+  supplied as the optional `target` argument (trimmed, blank means not supplied;
+  an exact match, or one case-insensitive match) skips target elicitation; a name matching no option
   raises a tool error listing the options, without asking. Otherwise the tool
   elicits one of the options. After selection,
   Python copies only that target's mapped files unchanged into
@@ -135,18 +135,18 @@ icon source, and `assets/icon.png` is a 512px render of it.
   validated before copying; identical existing copies are reused, while missing
   sources, paths outside the root, and filename/content conflicts fail without
   overwriting existing files. Previously staged files are not deleted.
-  Duplicate source paths are copied once. A count supplied as
-  `values["record_count"]` (trimmed; a positive whole number) is honored and
-  skips count elicitation; an invalid supplied value raises a tool error without
-  asking. Otherwise, only after copying succeeds, the tool asks for a record
+  Duplicate source paths are copied once. A count supplied as the optional
+  `record_count` argument (an integer of at least 1, validated with the tool
+  arguments) is honored and skips count elicitation; an invalid value fails
+  argument validation without asking. Otherwise, only after copying succeeds, the tool asks for a record
   count with ordered choices 10, 50, 100, and Custom. Custom asks for a positive
   whole number with no application-imposed upper limit. Decline/cancel aborts
   completion without a default count; staged files remain. Staging the target
   (`resolve_generation_target`, injected into `generate` as `generation_target`)
   is a resolver dependency of count elicitation and reuses identical files on MCP
   retries.
-  There is no objective argument. The tool returns `project_root`, `target`,
-  `values` (trimmed, blank entries dropped), `copied_files`
+  There are no objective or values arguments. The tool returns `project_root`,
+  `target`, `copied_files`
   (destination paths, including reused copies), integer `record_count`, and
   `csv_files`. After count acceptance, Python uses Faker to stream exactly that
   many data rows per copied SQL Server Create procedure into CSV files beside
@@ -159,8 +159,8 @@ icon source, and `assets/icon.png` is a 512px render of it.
   Table relationships and application-specific hash formats are not inferred.
   Each CSV is named `<procedure stem>.csv`, with numeric suffixes on repeat runs
   to preserve existing files. Incomplete outputs are removed on failure.
-  The target and count come from `values["target"]` and `values["record_count"]`
-  or elicitation, not separate tool arguments. The tool does not
+  The target and count come from the `target` and `record_count` arguments or
+  elicitation. The tool does not
   parse schema.md, scan for related files, return a prompt, or execute SQL.
   No arbitrary option-count limit is imposed.
   Changes to tool arguments, return fields, CSV format, or content-scanning
