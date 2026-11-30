@@ -8,23 +8,27 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import AfterValidator, Field
 
 from core import (
+    ProjectSchema,
     build_schema_analysis_prompt,
+    copy_procedure_files,
     create_file_inventory,
     create_population_sql,
     execute_population_sql,
     generate_csv_files,
+    generation_candidates,
     validate_project_root,
 )
 
-from .elicitation import (
+from mcp_integration.elicitation import (
     DockerChoiceInput,
-    PreparedGeneration,
+    GenerationTargetInput,
     ProjectRootInput,
     RecordCountInput,
     request_docker_container,
     request_docker_context,
     resolve_generation_target,
     resolve_project_root,
+    resolve_project_schema,
     resolve_record_count,
 )
 
@@ -32,20 +36,12 @@ from .elicitation import (
 def analyze(
     resolved_root: Annotated[ProjectRootInput, Resolve(resolve_project_root)],
 ) -> dict[str, object]:
-    """Choose a project root, create .polymock, and inventory non ignored files.
+    """Inventory the project and return instructions for writing its schema files.
 
-    Takes no arguments. Return project_root, inventory_csv_path, file_count, and
-    a prompt.
-    The host agent should execute the returned prompt to inspect candidate files
-    and create .polymock/schema.md relative to the project root, detailing
-    create/insert interfaces in Population and listing other procedures briefly
-    under Procedure references. Database metadata records data models, engines,
-    and source-declared database names without selecting a target database.
-    The prompt also has the agent write .polymock/schema.json, a machine-readable
-    companion (targets, create procedures, keys, and relationships) that must
-    validate against the JSON Schema included in the prompt.
-    The bundled .schemaignore excludes matching files and prunes directories.
-    Eligibility marks schema candidates by extension; file contents are not scanned.
+    Takes no arguments; the user chooses the project folder. Follow the returned
+    prompt to write .polymock/schema.md and .polymock/schema.json, then pass the
+    returned project_root to generate. Returns project_root, inventory_csv_path,
+    file_count, and prompt.
     """
     project_root = Path(resolved_root.project_root)
     (project_root / ".polymock").mkdir(exist_ok=True)
@@ -63,53 +59,38 @@ def analyze(
 
 def generate(
     project_root: Annotated[str, AfterValidator(validate_project_root)],
-    generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
+    project_schema: Annotated[ProjectSchema, Resolve(resolve_project_schema)],
+    resolved_target: Annotated[GenerationTargetInput, Resolve(resolve_generation_target)],
     resolved_record_count: Annotated[RecordCountInput, Resolve(resolve_record_count)],
     target: Annotated[str | None, Field(description="Exact target name the user asked for, e.g. dbo.User. Omit if not stated.")] = None,
     record_count: Annotated[int | None, Field(ge=1, description="Number of records the user asked for. Omit if not stated.")] = None,
 ) -> dict[str, object]:
-    """Select a target, stage creation procedures, and resolve a record count.
+    """Generate synthetic CSV data for one target defined in .polymock/schema.json.
 
-    Before calling, use the project_root returned by analyze. Python reads the
-    targets and their create procedures from .polymock/schema.json; targets are
-    the names with at least one create procedure, written <database>.<target>
-    (e.g. "Blog.dbo.User") only when the same name exists in several databases.
-    If the user's request names one, pass that exact target name as target
-    (e.g. "dbo.User" for "the user table") and the target question is skipped;
-    a name that matches no target fails without asking, listing the valid
-    targets. Otherwise the user chooses the target. Generation uses SQL Server
-    procedures. If schema.json is missing or invalid, run analyze again.
+    Pass the project_root returned by analyze. Pass target and record_count when
+    the user states them; omit either and the user is asked. Target names come
+    from schema.json, written <database>.<target> (e.g. "Blog.dbo.User") only
+    when a name exists in several databases; an unknown name fails and lists the
+    valid targets. If schema.json is missing or invalid, run analyze again.
 
-    After selection, Python copies only the selected target's create procedure
-    files into .polymock/generate, preserving filenames and contents. Existing
-    staged files are not deleted. Identical copies are reused; missing sources
-    and filename/content conflicts fail without replacing existing files.
-    If the user has already stated how many records to create, pass it as
-    record_count (a positive whole number, e.g. 10) and the count question is
-    skipped; an invalid value fails without asking. Otherwise, once
-    copying succeeds, ask how many records to create: 10, 50, 100, or Custom.
-    Custom requests a positive whole number with no upper limit. Decline/cancel
-    aborts completion without a default count; already copied files remain.
-    Return project_root, target, copied_files (destination
-    paths, including reused copies), integer record_count, and csv_files.
-    After count acceptance, Python uses Faker to generate that many data rows per
-    copied SQL Server Create procedure. CSV columns follow input parameter names
-    and datatypes, excluding output parameters. Files are written beside the
-    copied procedures as <procedure filename stem>.csv; existing CSVs are preserved
-    by adding a numeric suffix. Unsupported types fail rather than guessing.
-    No database commands are executed and no prompt is returned.
+    Returns project_root, target, copied_files, record_count, and csv_files; pass
+    copied_files and csv_files to populate. No database commands are executed.
     """
+    candidates = {
+        candidate.label: candidate for candidate in generation_candidates(project_schema)
+    }
+    candidate = candidates[resolved_target.target]
     try:
-        csv_files = generate_csv_files(
-            [Path(path) for path in generation_target.copied_files],
-            resolved_record_count.record_count,
+        copied_files = copy_procedure_files(
+            Path(project_root), candidate.target.create_procedures
         )
+        csv_files = generate_csv_files(copied_files, resolved_record_count.record_count)
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {
         "project_root": project_root,
-        "target": generation_target.target,
-        "copied_files": list(generation_target.copied_files),
+        "target": resolved_target.target,
+        "copied_files": [str(path) for path in copied_files],
         "record_count": resolved_record_count.record_count,
         "csv_files": [str(path) for path in csv_files],
     }
