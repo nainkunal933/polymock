@@ -131,12 +131,18 @@ def resolve_generation_target(
 ) -> PreparedGeneration:
     """Read the selected target's data model and engine from schema.json, then stage.
 
-    Both are None when the target is not in schema.json.
+    They come from the one database whose targets contain the selected name;
+    both are None when no database or more than one database contains it.
     Resolvers can run again when MCP requests resume. The copier reuses identical
     files, so preparing the same generation again preserves staged files.
     project_root is already validated and absolute (see request_generation_target).
     """
-    schema_target = project_schema.targets.get(resolved_target.target)
+    containing = [
+        database
+        for database in project_schema.databases
+        if resolved_target.target in database.targets
+    ]
+    schema_database = containing[0] if len(containing) == 1 else None
     try:
         if resolved_target.target not in target_procedures:
             raise ValueError(
@@ -150,8 +156,8 @@ def resolve_generation_target(
     return PreparedGeneration(
         project_root=project_root,
         target=resolved_target.target,
-        data_model=schema_target.data_model if schema_target else None,
-        engine=schema_target.engine if schema_target else None,
+        data_model=schema_database.data_model if schema_database else None,
+        engine=schema_database.engine if schema_database else None,
         copied_files=tuple(str(path) for path in copied_files),
     )
 
