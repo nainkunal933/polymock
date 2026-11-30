@@ -116,27 +116,21 @@ icon source, and `assets/icon.png` is a 512px render of it.
   mismatched key lengths, unsafe paths, and references to unknown databases or
   targets fail validation. Targets or databases whose required values cannot be
   established are omitted and reported in `schema.md`. `generate` loads
-  `schema.json` with `load_project_schema()` and reads `data_model` and `engine`
-  from the one database containing the selected target into its staged target
-  (None when no database or more than one contains it); it does not use them yet. Procedure paths
-  still come from `target_procedures`.
-  Before calling `generate`, the host agent reads Database metadata and Structure
-  in `.polymock/schema.md` for actual table/collection names. `generate` takes no
-  data model or engine arguments; it reads them from each database in
-  `schema.json`.
-  It reads Population to identify procedure source paths and supplies the root
-  from `analyze` plus `target_procedures`, a mapping from exact target names to
-  root-relative create/insert procedure file paths (empty lists for targets without
-  creation procedures). Exclude read/update/delete procedures even when older
-  documents detail them in Population; Procedure references are guidance only.
-  There is no separate options argument: `generate` validates the root without
-  folder elicitation, derives the options from `target_procedures` names that map
-  to at least one procedure (trimmed and deduplicated; none fails). A target
+  `schema.json` with `load_project_schema()` before any question and takes its
+  targets, create procedure paths, `data_model`, and `engine` from it; it does
+  not use the data model or engine yet. `generate` takes no procedure-mapping,
+  data model, or engine arguments; the host agent supplies only the root from
+  `analyze` and, when stated, `target` and `record_count`.
+  `generation_candidates()` in `src/core/schema_file.py` lists the targets with
+  at least one create procedure, in file order, labeling each with its plain
+  name or, when the name has create procedures in more than one database, with
+  `<database>.<target>`. `generate` validates the root without folder
+  elicitation and offers those labels as options (none fails). A target
   supplied as the optional `target` argument (trimmed, blank means not supplied;
   an exact match, or one case-insensitive match) skips target elicitation; a name matching no option
   raises a tool error listing the options, without asking. Otherwise the tool
   elicits one of the options. After selection,
-  Python copies only that target's mapped files unchanged into
+  Python copies only that target's `schema.json` create procedure files unchanged into
   `.polymock/generate/`, preserving filenames. Sources and destinations are
   validated before copying; identical existing copies are reused, while missing
   sources, paths outside the root, and filename/content conflicts fail without

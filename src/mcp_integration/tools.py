@@ -63,7 +63,6 @@ def analyze(
 
 def generate(
     project_root: Annotated[str, AfterValidator(validate_project_root)],
-    target_procedures: dict[str, list[str]],
     generation_target: Annotated[PreparedGeneration, Resolve(resolve_generation_target)],
     resolved_record_count: Annotated[RecordCountInput, Resolve(resolve_record_count)],
     target: Annotated[str | None, Field(description="Exact target name the user asked for, e.g. dbo.User. Omit if not stated.")] = None,
@@ -71,23 +70,17 @@ def generate(
 ) -> dict[str, object]:
     """Select a target, stage creation procedures, and resolve a record count.
 
-    Before calling, use the project_root returned by analyze. Read Database
-    metadata and Structure in .polymock/schema.md for the actual table or
-    collection names, preserving qualified names and excluding descriptive
-    headings. Generation uses SQL Server procedures.
-    Read Population to identify each target's existing
-    create/insert procedure source files. Supply target_procedures as a mapping
-    from those exact target names to root-relative source paths; use an empty list
-    when no creation procedures exist. Targets are the names that map to at least
-    one procedure. If the user's request names one, pass that exact target name as
-    target (e.g. "dbo.User" for "the user table") and the target question is
-    skipped; a name that matches no target fails without asking. Otherwise the
-    user chooses the target. Exclude read/update/delete procedures,
-    including any detailed in older schema.md files. Procedure references are
-    guidance only. Do not include schema definitions or application methods.
-    If schema.md is missing, request analyze instead of inventing options or paths.
+    Before calling, use the project_root returned by analyze. Python reads the
+    targets and their create procedures from .polymock/schema.json; targets are
+    the names with at least one create procedure, written <database>.<target>
+    (e.g. "Blog.dbo.User") only when the same name exists in several databases.
+    If the user's request names one, pass that exact target name as target
+    (e.g. "dbo.User" for "the user table") and the target question is skipped;
+    a name that matches no target fails without asking, listing the valid
+    targets. Otherwise the user chooses the target. Generation uses SQL Server
+    procedures. If schema.json is missing or invalid, run analyze again.
 
-    After selection, Python copies only the selected target's mapped creation
+    After selection, Python copies only the selected target's create procedure
     files into .polymock/generate, preserving filenames and contents. Existing
     staged files are not deleted. Identical copies are reused; missing sources
     and filename/content conflicts fail without replacing existing files.

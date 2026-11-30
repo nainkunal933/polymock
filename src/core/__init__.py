@@ -7,12 +7,18 @@ from .inventory import create_file_inventory
 from .paths import validate_project_root
 from .population import create_population_sql, execute_population_sql
 from .procedures import copy_procedure_files
-from .schema_file import ProjectSchema, load_project_schema
+from .schema_file import (
+    GenerationCandidate,
+    ProjectSchema,
+    generation_candidates,
+    load_project_schema,
+)
 from .schemas import FileInventoryEntry, GeneratedSandboxData, SandboxContext
 
 __all__ = [
     "FileInventoryEntry",
     "GeneratedSandboxData",
+    "GenerationCandidate",
     "ProjectSchema",
     "SandboxContext",
     "build_context",
@@ -23,6 +29,7 @@ __all__ = [
     "create_population_sql",
     "execute_population_sql",
     "generate_csv_files",
+    "generation_candidates",
     "load_project_schema",
     "normalize_target_options",
     "normalize_values",

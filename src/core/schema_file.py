@@ -8,6 +8,7 @@ here are the contract: their JSON Schema is rendered into the analysis prompt,
 and the same models validate the file when it is loaded.
 """
 
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
@@ -139,6 +140,46 @@ class ProjectSchema(_SchemaModel):
                             f"{parent_database}.{foreign_key.references}."
                         )
         return self
+
+
+@dataclass(frozen=True, slots=True)
+class GenerationCandidate:
+    """A schema.json target that has create procedures, with its display label.
+
+    label is the plain target name, or "<database>.<target>" when the same name
+    has create procedures in more than one database.
+    """
+
+    label: str
+    database: Database
+    name: str
+    target: Target
+
+
+def generation_candidates(schema: ProjectSchema) -> list[GenerationCandidate]:
+    """List targets with at least one create procedure, in file order.
+
+    Targets with no create procedures are skipped. A name that appears in
+    several databases among the listed targets is labeled with its database.
+    """
+    listed = [
+        (database, name, target)
+        for database in schema.databases
+        for name, target in database.targets.items()
+        if target.create_procedures
+    ]
+    counts: dict[str, int] = {}
+    for _, name, _ in listed:
+        counts[name] = counts.get(name, 0) + 1
+    return [
+        GenerationCandidate(
+            label=name if counts[name] == 1 else f"{database.database}.{name}",
+            database=database,
+            name=name,
+            target=target,
+        )
+        for database, name, target in listed
+    ]
 
 
 def project_schema_json_schema() -> dict[str, object]:
