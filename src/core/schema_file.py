@@ -2,7 +2,8 @@
 
 `.polymock/schema.json` is the structured companion to `.polymock/schema.md`.
 It records only what Polymock code needs to generate and populate data for any
-target: classification, create procedures, keys, and relationships. The models
+target: each database's classification and targets, plus each target's create
+procedures, keys, and relationships. The models
 here are the contract: their JSON Schema is rendered into the analysis prompt,
 and the same models validate the file when it is loaded.
 """
@@ -39,7 +40,13 @@ class ForeignKey(_SchemaModel):
         description="Child fields in this target, in key order.",
     )
     references: Name = Field(
-        description="Exact name of the parent target, as used in targets.",
+        description="Exact name of the parent target, as used in its database's targets.",
+    )
+    references_database: Name = Field(
+        description=(
+            "Name of the database that contains the parent target: this target's "
+            "own database name when the parent is in the same database."
+        ),
     )
     referenced_columns: list[Name] = Field(
         min_length=1,
@@ -70,12 +77,6 @@ class ForeignKey(_SchemaModel):
 class Target(_SchemaModel):
     """A table or collection and the facts needed to generate its records."""
 
-    data_model: DataModel
-    engine: Name = Field(description="Source-identified database engine, e.g. SQL Server.")
-    database: Name | None = Field(
-        default=None,
-        description="Source-declared database name, or null when none is declared.",
-    )
     create_procedures: list[Name] = Field(
         description=(
             "Root-relative, forward-slash paths to create/insert procedure source "
@@ -100,25 +101,43 @@ class Target(_SchemaModel):
         return paths
 
 
+class Database(_SchemaModel):
+    """A source-declared database, its classification, and its targets."""
+
+    database: Name = Field(description="Source-declared database name.")
+    data_model: DataModel
+    engine: Name = Field(description="Source-identified database engine, e.g. SQL Server.")
+    targets: dict[Name, Target] = Field(
+        description=(
+            "Every table or collection in this database, keyed by its exact "
+            "source-qualified name. Names may repeat in other databases."
+        ),
+    )
+
+
 class ProjectSchema(_SchemaModel):
     """Top-level contents of .polymock/schema.json."""
 
     version: Literal[1] = Field(description="Schema file format version. Always 1.")
-    databases: list[Name] = Field(
-        description="All source-declared database names, deduplicated in discovery order.",
-    )
-    targets: dict[Name, Target] = Field(
-        description="Every table or collection, keyed by its exact source-qualified name.",
+    databases: list[Database] = Field(
+        description="All source-declared databases, in discovery order, with unique names.",
     )
 
     @model_validator(mode="after")
     def _known_references(self) -> "ProjectSchema":
-        for name, target in self.targets.items():
-            for foreign_key in target.foreign_keys:
-                if foreign_key.references not in self.targets:
-                    raise ValueError(
-                        f"{name} references unknown target {foreign_key.references!r}."
-                    )
+        by_name = {database.database: database for database in self.databases}
+        if len(by_name) != len(self.databases):
+            raise ValueError("Database names must be unique.")
+        for database in self.databases:
+            for name, target in database.targets.items():
+                for foreign_key in target.foreign_keys:
+                    parent_database = foreign_key.references_database
+                    parent = by_name.get(parent_database)
+                    if parent is None or foreign_key.references not in parent.targets:
+                        raise ValueError(
+                            f"{database.database}.{name} references unknown target "
+                            f"{parent_database}.{foreign_key.references}."
+                        )
         return self
 
 

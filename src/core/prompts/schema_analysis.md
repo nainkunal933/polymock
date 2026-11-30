@@ -104,18 +104,23 @@ JSON Schema:
 {schema_file_json_schema}
 ```
 
-- Include every table or collection documented under Structure as a target,
-  keyed by the same exact source-qualified name used in schema.md.
-- data_model, engine, and database follow Database metadata for that target. Use
-  null for database when no name is declared; never infer one.
+- databases has one entry per source-declared database name from Database
+  metadata, each with a unique database name and that database's data_model and
+  engine. Never infer a database name.
+- Place every table or collection documented under Structure in its database's
+  targets, keyed by the same exact source-qualified name used in schema.md. The
+  same name may appear in more than one database.
 - create_procedures lists only the create/insert sources documented under
   Population, as root-relative forward-slash paths. Use [] when none exist.
 - primary_key and foreign_keys record only source-verified keys and
-  relationships. Set declared to false for inferred relationships. Set
-  parameters to the create procedure input parameters, without @, that supply
-  the child fields, or null when no create procedure supplies them.
-- If a required value cannot be established from source, omit that target and
-  report it under unresolved issues in schema.md rather than guessing.
+  relationships. Set declared to false for inferred relationships. Always set
+  references_database to the name of the parent's database: this target's own
+  database name when the parent is in the same database. Set parameters to the
+  create procedure input parameters, without @, that supply the child fields,
+  or null when no create procedure supplies them.
+- If a required value cannot be established from source, including a target's
+  database name, omit that target (or database) and report it under unresolved
+  issues in schema.md rather than guessing.
 
 Write only .polymock/schema.md and .polymock/schema.json. Do not execute
 database commands.

@@ -104,20 +104,26 @@ icon source, and `assets/icon.png` is a 512px render of it.
   The same prompt has the agent write `.polymock/schema.json`, replacing any
   existing file. Its contract is the Pydantic `ProjectSchema` model in
   `src/core/schema_file.py`, whose JSON Schema is rendered into the prompt:
-  `version` (1), `databases`, and `targets` keyed by exact source-qualified names.
-  Each target records `data_model`, `engine`, optional `database`,
-  root-relative `create_procedures`, `primary_key`, and `foreign_keys` (child
-  `columns`, parent `references` and `referenced_columns`, optional create
-  procedure `parameters`, `nullable`, and `declared`). Unknown fields, mismatched
-  key lengths, unsafe paths, and references to unknown targets fail validation.
-  Targets whose required values cannot be established are omitted and reported in
-  `schema.md`. `generate` loads `schema.json` with `load_project_schema()` and
-  reads the selected target's `data_model` and `engine` into its staged target
-  (None when the target is absent); it does not use them yet. Procedure paths
+  `version` (1) and `databases`, a list of databases. Each database records a
+  required, unique `database` name, `data_model`, `engine`, and `targets` keyed
+  by exact source-qualified names; the same target name may appear in several
+  databases. Each target records root-relative `create_procedures`,
+  `primary_key`, and `foreign_keys` (child `columns`, parent `references`,
+  required `references_database` (the parent's database name, the target's own
+  database when not cross-database; other databases are allowed),
+  `referenced_columns`, optional create procedure `parameters`,
+  `nullable`, and `declared`). Unknown fields, duplicate database names,
+  mismatched key lengths, unsafe paths, and references to unknown databases or
+  targets fail validation. Targets or databases whose required values cannot be
+  established are omitted and reported in `schema.md`. `generate` loads
+  `schema.json` with `load_project_schema()` and reads `data_model` and `engine`
+  from the one database containing the selected target into its staged target
+  (None when no database or more than one contains it); it does not use them yet. Procedure paths
   still come from `target_procedures`.
   Before calling `generate`, the host agent reads Database metadata and Structure
   in `.polymock/schema.md` for actual table/collection names. `generate` takes no
-  data model or engine arguments; Database metadata stays in `schema.md` only.
+  data model or engine arguments; it reads them from each database in
+  `schema.json`.
   It reads Population to identify procedure source paths and supplies the root
   from `analyze` plus `target_procedures`, a mapping from exact target names to
   root-relative create/insert procedure file paths (empty lists for targets without
