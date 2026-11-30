@@ -129,22 +129,23 @@ icon source, and `assets/icon.png` is a 512px render of it.
   supplied as the optional `target` argument (trimmed, blank means not supplied;
   an exact match, or one case-insensitive match) skips target elicitation; a name matching no option
   raises a tool error listing the options, without asking. Otherwise the tool
-  elicits one of the options. After selection,
-  Python copies only that target's `schema.json` create procedure files unchanged into
-  `.polymock/generate/`, preserving filenames. Sources and destinations are
+  elicits one of the options. A count supplied as the optional
+  `record_count` argument (an integer of at least 1, validated with the tool
+  arguments) is honored and skips count elicitation; an invalid value fails
+  argument validation without asking. Otherwise, after target selection, the
+  tool asks for a record count with ordered choices 10, 50, 100, and Custom.
+  Custom asks for a positive whole number with no application-imposed upper
+  limit. Decline/cancel aborts completion without a default count.
+  Resolvers only load and select: `resolve_project_schema`,
+  `resolve_generation_target` (injected as `resolved_target`), and the count
+  resolvers. After all of them, the `generate` body looks up the selected
+  candidate and copies only its `schema.json` create procedure files unchanged
+  into `.polymock/generate/`, preserving filenames. Sources and destinations are
   validated before copying; identical existing copies are reused, while missing
   sources, paths outside the root, and filename/content conflicts fail without
   overwriting existing files. Previously staged files are not deleted.
-  Duplicate source paths are copied once. A count supplied as the optional
-  `record_count` argument (an integer of at least 1, validated with the tool
-  arguments) is honored and skips count elicitation; an invalid value fails
-  argument validation without asking. Otherwise, only after copying succeeds, the tool asks for a record
-  count with ordered choices 10, 50, 100, and Custom. Custom asks for a positive
-  whole number with no application-imposed upper limit. Decline/cancel aborts
-  completion without a default count; staged files remain. Staging the target
-  (`resolve_generation_target`, injected into `generate` as `generation_target`)
-  is a resolver dependency of count elicitation and reuses identical files on MCP
-  retries.
+  Duplicate source paths are copied once. Staging errors therefore surface after
+  the count is resolved.
   There are no objective or values arguments. The tool returns `project_root`,
   `target`, `copied_files`
   (destination paths, including reused copies), integer `record_count`, and

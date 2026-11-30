@@ -2,7 +2,7 @@
 
 from mcp.server import MCPServer
 
-from .tools import analyze, generate, populate
+from mcp_integration.tools import analyze, generate, populate
 
 
 class PolymockMCPServer:
