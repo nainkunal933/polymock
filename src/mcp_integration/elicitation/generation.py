@@ -11,8 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 from core import (
     ProjectSchema,
     copy_procedure_files,
+    generation_candidates,
     load_project_schema,
-    normalize_target_options,
 )
 from core.schemas import DataModel
 
@@ -53,25 +53,33 @@ def supplied_target(target: str | None, options: list[str]) -> str | None:
     )
 
 
+def resolve_project_schema(project_root: str) -> ProjectSchema:
+    """Load and validate .polymock/schema.json before any generation question.
+
+    project_root is already validated and absolute (see request_generation_target).
+    """
+    try:
+        return load_project_schema(Path(project_root))
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+
+
 def request_generation_target(
     project_root: str,
-    target_procedures: dict[str, list[str]],
+    project_schema: Annotated[ProjectSchema, Resolve(resolve_project_schema)],
     target: str | None = None,
 ) -> GenerationTargetInput | Elicit[GenerationTargetInput]:
     """Validate the inputs, then honor generate's target or ask the user for one.
 
-    Options are the target_procedures names that map to at least one procedure.
-    project_root is already validated and absolute: generate's argument type
-    runs validate_project_root before any resolver. target is generate's
-    optional argument, received by name.
+    Options are the generation_candidates() labels from schema.json: targets with
+    at least one create procedure, qualified as <database>.<target> only when the
+    name repeats across databases. project_root is already validated and
+    absolute: generate's argument type runs validate_project_root before any
+    resolver. target is generate's optional argument, received by name.
     """
-    try:
-        targets = [name for name, paths in target_procedures.items() if paths]
-        if not targets:
-            raise ValueError("No target in target_procedures has a creation procedure file.")
-        options = normalize_target_options(targets)
-    except ValueError as error:
-        raise ToolError(str(error)) from error
+    options = [candidate.label for candidate in generation_candidates(project_schema)]
+    if not options:
+        raise ToolError("No target in .polymock/schema.json has a create procedure.")
 
     chosen = supplied_target(target, options)
     if chosen is not None:
@@ -101,17 +109,6 @@ def request_generation_target(
     )
 
 
-def resolve_project_schema(project_root: str) -> ProjectSchema:
-    """Load and validate .polymock/schema.json before any generation question.
-
-    project_root is already validated and absolute (see request_generation_target).
-    """
-    try:
-        return load_project_schema(Path(project_root))
-    except ValueError as error:
-        raise ToolError(str(error)) from error
-
-
 @dataclass(frozen=True, slots=True)
 class PreparedGeneration:
     """Staged procedures and schema.json classification for the selected target."""
@@ -125,39 +122,33 @@ class PreparedGeneration:
 
 def resolve_generation_target(
     project_root: str,
-    target_procedures: dict[str, list[str]],
     project_schema: Annotated[ProjectSchema, Resolve(resolve_project_schema)],
     resolved_target: Annotated[GenerationTargetInput, Resolve(request_generation_target)],
 ) -> PreparedGeneration:
-    """Read the selected target's data model and engine from schema.json, then stage.
+    """Stage the selected schema.json target's create procedures.
 
-    They come from the one database whose targets contain the selected name;
-    both are None when no database or more than one database contains it.
-    Resolvers can run again when MCP requests resume. The copier reuses identical
-    files, so preparing the same generation again preserves staged files.
-    project_root is already validated and absolute (see request_generation_target).
+    resolved_target holds a generation_candidates() label, so it identifies
+    exactly one database and target; data_model and engine come from that
+    database. Resolvers can run again when MCP requests resume. The copier
+    reuses identical files, so preparing the same generation again preserves
+    staged files. project_root is already validated and absolute (see
+    request_generation_target).
     """
-    containing = [
-        database
-        for database in project_schema.databases
-        if resolved_target.target in database.targets
-    ]
-    schema_database = containing[0] if len(containing) == 1 else None
+    candidates = {
+        candidate.label: candidate for candidate in generation_candidates(project_schema)
+    }
+    candidate = candidates[resolved_target.target]
     try:
-        if resolved_target.target not in target_procedures:
-            raise ValueError(
-                f"No procedure file mapping supplied for target: {resolved_target.target}"
-            )
         copied_files = copy_procedure_files(
-            Path(project_root), target_procedures[resolved_target.target]
+            Path(project_root), candidate.target.create_procedures
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return PreparedGeneration(
         project_root=project_root,
         target=resolved_target.target,
-        data_model=schema_database.data_model if schema_database else None,
-        engine=schema_database.engine if schema_database else None,
+        data_model=candidate.database.data_model,
+        engine=candidate.database.engine,
         copied_files=tuple(str(path) for path in copied_files),
     )
 
