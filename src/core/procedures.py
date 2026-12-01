@@ -1,22 +1,57 @@
-"""Stage procedure source files identified by the host agent."""
+"""Stage procedure source files listed in schema.json."""
 
 import filecmp
 from pathlib import Path
 import shutil
 
+from .schema_file import ProjectSchema
+
+
+def _procedure_paths(schema: ProjectSchema, database: str, target: str) -> list[str]:
+    """List the target's create procedures after those of every foreign-key parent.
+
+    Parents are followed transitively, depth first, so each parent's procedures
+    come before its children's. Each target is visited once. A parent in a
+    different database than the requested target raises ValueError.
+    """
+    databases = {entry.database: entry for entry in schema.databases}
+    ordered: list[str] = []
+    visited: set[tuple[str, str]] = set()
+
+    def visit(database_name: str, target_name: str) -> None:
+        if (database_name, target_name) in visited:
+            return
+        visited.add((database_name, target_name))
+        schema_target = databases[database_name].targets[target_name]
+        for foreign_key in schema_target.foreign_keys:
+            if foreign_key.references_database != database:
+                raise ValueError(
+                    f"{database_name}.{target_name} references "
+                    f"{foreign_key.references_database}.{foreign_key.references} in "
+                    "another database; cross-database parents are not supported yet."
+                )
+            visit(foreign_key.references_database, foreign_key.references)
+        ordered.extend(schema_target.create_procedures)
+
+    visit(database, target)
+    return ordered
+
 
 def copy_procedure_files(
-    project_root: Path, source_paths: list[str], output: Path,
+    project_root: Path, schema: ProjectSchema, database: str, target: str, output: Path,
 ) -> list[Path]:
-    """Copy root-relative sources unchanged into output, preserving names and files.
+    """Copy the target's and its foreign-key parents' procedures into output.
 
-    The caller creates and checks output. Validate all sources and destinations
-    before copying. Identical existing copies are reused; missing sources, paths
-    outside the root, sources inside output, and filename or content conflicts
-    raise an error. Return destination paths in source order.
+    Procedure paths come from schema.json, parents first (see _procedure_paths).
+    Sources are copied unchanged, preserving names and files. The caller creates
+    and checks output. Validate all sources and destinations before copying.
+    Identical existing copies are reused; missing sources, paths outside the
+    root, sources inside output, and filename or content conflicts raise an
+    error. Return destination paths in that parents-first order.
     """
     root = project_root.resolve(strict=True)
     output = output.resolve(strict=True)
+    source_paths = _procedure_paths(schema, database, target)
 
     sources: dict[Path, Path] = {}
     for source_path in source_paths:

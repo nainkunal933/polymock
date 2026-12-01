@@ -89,7 +89,11 @@ def generate(
             raise ValueError("The generate directory path is not a directory.")
         generate_dir.mkdir(parents=True, exist_ok=True)
         copied_files = copy_procedure_files(
-            Path(project_root), candidate.target.create_procedures, generate_dir
+            Path(project_root),
+            project_schema,
+            candidate.database.database,
+            candidate.name,
+            generate_dir,
         )
         run_name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         run_dir = generate_dir / run_name
