@@ -139,8 +139,11 @@ icon source, and `assets/icon.png` is a 512px render of it.
   Resolvers only load and select: `resolve_project_schema`,
   `resolve_generation_target` (injected as `resolved_target`), and the count
   resolvers. After all of them, the `generate` body looks up the selected
-  candidate and copies only its `schema.json` create procedure files unchanged
-  into `.polymock/generate/`, preserving filenames. Sources and destinations are
+  candidate, checks and creates `.polymock/generate/` (inside the root, not a
+  file; an empty folder may remain if a later check fails), and passes it to
+  `copy_procedure_files()`, which only validates and copies the candidate's
+  `schema.json` create procedure files unchanged into it, preserving filenames.
+  Sources and destinations are
   validated before copying; identical existing copies are reused, while missing
   sources, paths outside the root, and filename/content conflicts fail without
   overwriting existing files. Previously staged files are not deleted.
@@ -150,16 +153,18 @@ icon source, and `assets/icon.png` is a 512px render of it.
   `target`, `copied_files`
   (destination paths, including reused copies), integer `record_count`, and
   `csv_files`. After count acceptance, Python uses Faker to stream exactly that
-  many data rows per copied SQL Server Create procedure into CSV files beside
-  the staged sources. Headers are input parameter names without `@`, preserving
+  many data rows per copied SQL Server Create procedure into CSV files in a new
+  run folder, `.polymock/generate/<UTC timestamp>/` (e.g. `20261130T140512Z`,
+  with `_2`, `_3`, ... only if that name exists). Procedures stay shared in
+  `.polymock/generate/`; run folders are never deleted. Headers are input parameter names without `@`, preserving
   declaration order; output parameters are excluded. Supported types include
   character strings with length bounds, integers, bit, decimal/numeric, money,
   float/real, date/time types, and uniqueidentifier. Unsupported signatures or
   types fail explicitly. Integer ID fields use sequential values starting at 1;
   password fields contain synthetic SHA-256 placeholder hashes, not plaintext.
   Table relationships and application-specific hash formats are not inferred.
-  Each CSV is named `<procedure stem>.csv`, with numeric suffixes on repeat runs
-  to preserve existing files. Incomplete outputs are removed on failure.
+  Each CSV is named `<procedure stem>.csv` inside its run folder. Incomplete
+  CSVs are removed on failure.
   The target and count come from the `target` and `record_count` arguments or
   elicitation. The tool does not
   parse schema.md, scan for related files, return a prompt, or execute SQL.

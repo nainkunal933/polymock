@@ -5,19 +5,18 @@ from pathlib import Path
 import shutil
 
 
-def copy_procedure_files(project_root: Path, source_paths: list[str]) -> list[Path]:
-    """Copy root-relative sources unchanged, preserving names and existing files.
+def copy_procedure_files(
+    project_root: Path, source_paths: list[str], output: Path,
+) -> list[Path]:
+    """Copy root-relative sources unchanged into output, preserving names and files.
 
-    Validate all sources and destinations before copying. Identical existing
-    copies are reused; missing sources, paths outside the root, and filename or
-    content conflicts raise an error. Return destination paths in source order.
+    The caller creates and checks output. Validate all sources and destinations
+    before copying. Identical existing copies are reused; missing sources, paths
+    outside the root, sources inside output, and filename or content conflicts
+    raise an error. Return destination paths in source order.
     """
     root = project_root.resolve(strict=True)
-    output = (root / ".polymock" / "generate").resolve()
-    if not output.is_relative_to(root):
-        raise ValueError("The generate directory must be inside the project root.")
-    if output.exists() and not output.is_dir():
-        raise ValueError("The generate directory path is not a directory.")
+    output = output.resolve(strict=True)
 
     sources: dict[Path, Path] = {}
     for source_path in source_paths:
@@ -45,7 +44,6 @@ def copy_procedure_files(project_root: Path, source_paths: list[str]) -> list[Pa
                 raise ValueError(f"Procedure destination has conflicting content: {destination}")
         sources[destination] = source
 
-    output.mkdir(parents=True, exist_ok=True)
     for destination, source in sources.items():
         if not destination.exists():
             shutil.copyfile(source, destination)
