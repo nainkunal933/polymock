@@ -141,8 +141,11 @@ icon source, and `assets/icon.png` is a 512px render of it.
   resolvers. After all of them, the `generate` body looks up the selected
   candidate, checks and creates `.polymock/generate/` (inside the root, not a
   file; an empty folder may remain if a later check fails), and passes it to
-  `copy_procedure_files()`, which only validates and copies the candidate's
-  `schema.json` create procedure files unchanged into it, preserving filenames.
+  `copy_procedure_files()`, which only validates and copies `schema.json` create
+  procedure files unchanged into it, preserving filenames: those of every
+  foreign-key parent (followed transitively, each target once) before the
+  candidate's own. A parent in another database fails; cross-database parents
+  are not supported yet.
   Sources and destinations are
   validated before copying; identical existing copies are reused, while missing
   sources, paths outside the root, and filename/content conflicts fail without
