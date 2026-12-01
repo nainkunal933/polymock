@@ -30,11 +30,14 @@ def build_generation_prompt(context: SandboxContext) -> str:
     )
 
 
-def generate_csv_files(procedure_files: list[Path], record_count: int) -> list[Path]:
+def generate_csv_files(
+    procedure_files: list[Path], record_count: int, output_dir: Path,
+) -> list[Path]:
     """Stream exactly record_count rows per procedure, removing output on failure.
 
     Headers are input parameter names without @, in declaration order. Each
-    procedure produces a separate CSV beside its staged SQL source. Values honor
+    procedure produces a separate <procedure stem>.csv in output_dir, the run
+    folder created by the caller. Values honor
     supported parameter types and dimensions; table constraints and application
     rules, including foreign-key existence and password-hash formats, are not
     inferred. Password fields contain synthetic SHA-256 placeholder hashes.
@@ -53,7 +56,7 @@ def generate_csv_files(procedure_files: list[Path], record_count: int) -> list[P
     outputs = []
     try:
         for procedure, parameters, generators in plans:
-            destination, stream = open_csv(procedure)
+            destination, stream = open_csv(procedure, output_dir)
             outputs.append(destination)
             with stream:
                 writer = csv.writer(stream)

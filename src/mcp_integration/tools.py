@@ -1,5 +1,6 @@
 """Tools exposed by the Polymock MCP server."""
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -80,11 +81,29 @@ def generate(
         candidate.label: candidate for candidate in generation_candidates(project_schema)
     }
     candidate = candidates[resolved_target.target]
+    generate_dir = (Path(project_root) / ".polymock" / "generate").resolve()
     try:
+        if not generate_dir.is_relative_to(Path(project_root)):
+            raise ValueError("The generate directory must be inside the project root.")
+        if generate_dir.exists() and not generate_dir.is_dir():
+            raise ValueError("The generate directory path is not a directory.")
+        generate_dir.mkdir(parents=True, exist_ok=True)
         copied_files = copy_procedure_files(
-            Path(project_root), candidate.target.create_procedures
+            Path(project_root), candidate.target.create_procedures, generate_dir
         )
-        csv_files = generate_csv_files(copied_files, resolved_record_count.record_count)
+        run_name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        run_dir = generate_dir / run_name
+        index = 2
+        while True:
+            try:
+                run_dir.mkdir()
+                break
+            except FileExistsError:
+                run_dir = generate_dir / f"{run_name}_{index}"
+                index += 1
+        csv_files = generate_csv_files(
+            copied_files, resolved_record_count.record_count, run_dir
+        )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {

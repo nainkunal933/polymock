@@ -214,13 +214,7 @@ def value_generator(
     raise ValueError(f"Unsupported SQL datatype {sql_type!r} for @{parameter.name}.")
 
 
-def open_csv(procedure: Path) -> tuple[Path, TextIO]:
-    """Create a CSV alongside the source, choosing a free name on repeated runs."""
-    index = 1
-    while True:
-        suffix = "" if index == 1 else f"_{index}"
-        destination = procedure.with_name(f"{procedure.stem}{suffix}.csv")
-        try:
-            return destination, destination.open("x", encoding="utf-8", newline="")
-        except FileExistsError:
-            index += 1
+def open_csv(procedure: Path, output_dir: Path) -> tuple[Path, TextIO]:
+    """Create <procedure stem>.csv in output_dir; an existing file is an error."""
+    destination = output_dir / f"{procedure.stem}.csv"
+    return destination, destination.open("x", encoding="utf-8", newline="")
