@@ -7,7 +7,7 @@ import shutil
 from .schema_file import ProjectSchema
 
 
-def _procedure_paths(schema: ProjectSchema, database: str, target: str) -> list[str]:
+def ordered_procedure_paths(schema: ProjectSchema, database: str, target: str) -> list[str]:
     """List the target's create procedures after those of every foreign-key parent.
 
     Parents are followed transitively, depth first, so each parent's procedures
@@ -37,21 +37,19 @@ def _procedure_paths(schema: ProjectSchema, database: str, target: str) -> list[
     return ordered
 
 
-def copy_procedure_files(
-    project_root: Path, schema: ProjectSchema, database: str, target: str, output: Path,
+def stage_procedure_files(
+    project_root: Path, source_paths: list[str], output: Path,
 ) -> list[Path]:
-    """Copy the target's and its foreign-key parents' procedures into output.
+    """Copy the given root-relative procedure files into output, in order.
 
-    Procedure paths come from schema.json, parents first (see _procedure_paths).
     Sources are copied unchanged, preserving names and files. The caller creates
     and checks output. Validate all sources and destinations before copying.
     Identical existing copies are reused; missing sources, paths outside the
     root, sources inside output, and filename or content conflicts raise an
-    error. Return destination paths in that parents-first order.
+    error. Return destination paths in the order of source_paths.
     """
     root = project_root.resolve(strict=True)
     output = output.resolve(strict=True)
-    source_paths = _procedure_paths(schema, database, target)
 
     sources: dict[Path, Path] = {}
     for source_path in source_paths:

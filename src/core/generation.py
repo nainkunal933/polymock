@@ -30,7 +30,7 @@ def build_generation_prompt(context: SandboxContext) -> str:
     )
 
 
-def generate_csv_files(
+def generate_data(
     procedure_files: list[Path], record_count: int, output_dir: Path,
 ) -> list[Path]:
     """Stream exactly record_count rows per procedure, removing output on failure.

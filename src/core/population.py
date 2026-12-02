@@ -24,7 +24,7 @@ def _staged_input(root: Path, path: str, suffix: str) -> Path:
 
 
 def create_population_sql(
-    project_root: Path, copied_files: list[str], csv_files: list[str],
+    project_root: Path, staged_procedures: list[str], generated_data: list[str],
 ) -> list[Path]:
     """Write <procedure stem>_Populate_<CSV row count>.sql for each ordered pair.
 
@@ -34,7 +34,7 @@ def create_population_sql(
     Stage complete scripts before replacing matching files, preserving other
     dataset sizes and leaving existing scripts intact if CSV validation fails.
     """
-    if not copied_files or len(copied_files) != len(csv_files):
+    if not staged_procedures or len(staged_procedures) != len(generated_data):
         raise ValueError("Supply one CSV per copied procedure, in the order returned by generate.")
     root = project_root.resolve(strict=True)
     output = (root / ".polymock" / "populate").resolve()
@@ -44,7 +44,7 @@ def create_population_sql(
     pending: dict[Path, Path] = {}
     temporary_files = []
     try:
-        for procedure_path, csv_path in zip(copied_files, csv_files, strict=True):
+        for procedure_path, csv_path in zip(staged_procedures, generated_data, strict=True):
             procedure = _staged_input(root, procedure_path, ".sql")
             data_file = _staged_input(root, csv_path, ".csv")
             name, all_parameters = read_procedure_signature(procedure)
