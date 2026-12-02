@@ -37,7 +37,7 @@ Start a new local Codex session in the project you want to use with Polymock.
 - `analyze`: inventories project files and provides schema analysis instructions
   for the host agent.
 - `generate`: creates synthetic CSV data from SQL Server creation procedures.
-- `populate`: generates and executes population SQL in a selected Docker container.
+- `populate`: executes a generate run's population SQL in a selected Docker container.
 
 Generated project files are stored in `.polymock/`. Docker must be installed and
 running Linux containers for population. See [examples](examples/README.md) for

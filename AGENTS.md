@@ -158,12 +158,12 @@ icon source, and `assets/icon.png` is a 512px render of it.
   the count is resolved.
   There are no objective or values arguments. The tool returns `project_root`,
   `target`, `procedure_paths` (the root-relative source paths from
-  `ordered_procedure_paths()`, parents first), `staged_procedures`
-  (destination paths, including reused copies), integer `record_count`, and
-  `generated_data`. After count acceptance, Python uses Faker to stream exactly that
-  many data rows per copied SQL Server Create procedure into CSV files in a new
-  run folder, `.polymock/generate/<UTC timestamp>/` (e.g. `20261130T140512Z`,
-  with `_2`, `_3`, ... only if that name exists). Procedures stay shared in
+  `ordered_procedure_paths()`, parents first), integer `record_count`, and
+  `run_dir` (the run folder, passed to `populate`). After count acceptance,
+  Python uses Faker to stream exactly that many data rows per copied SQL Server
+  Create procedure into CSV files in a new run folder,
+  `.polymock/generate/<UTC timestamp>/` (e.g. `20261130T140512Z`, with `_2`,
+  `_3`, ... only if that name exists). Procedures stay shared in
   `.polymock/generate/`; run folders are never deleted. Headers are input parameter names without `@`, preserving
   declaration order; output parameters are excluded. Supported types include
   character strings with length bounds, integers, bit, decimal/numeric, money,
@@ -185,8 +185,10 @@ icon source, and `assets/icon.png` is a 512px render of it.
   targets, the staged procedure filenames, and, from `generate_data()`, one line
   per procedure (`Generating <count> rows for <database>.<target> from <file>`).
   Once the run folder exists, the buffer is written to `logs.txt` in it when the
-  run ends, on success or failure; a failed run leaves its folder with
-  `logs.txt` and no CSVs. Failures before the run folder exists write no log.
+  run ends, on success or failure. A failure while generating CSVs leaves the
+  folder with `logs.txt` and no CSVs; a failure while writing the population
+  SQL keeps the CSVs and any partly written script. Failures before the run
+  folder exists write no log.
   The target and count come from the `target` and `record_count` arguments or
   elicitation. The tool does not
   parse schema.md, scan for related files, return a prompt, or execute SQL.
@@ -195,28 +197,31 @@ icon source, and `assets/icon.png` is a 512px render of it.
   behavior must be intentional and documented.
 - Keep MCP stdout reserved for protocol traffic; send diagnostic logging to stderr.
   MCP host authentication is separate from direct provider API authentication.
-- `populate` is the MCP tool that executes population SQL against the target
-  Docker container. It accepts `project_root`, `generated_data`, and `staged_procedures`
-  from the earlier tools, plus a required `database` name from verified schema
-  information or user input. It creates `.polymock/populate`, lists Docker
+- After the CSVs, `generate` calls `create_population_sql()` in
+  `src/core/population.py`, pairing each CSV with its staged procedure (same
+  stem) in parents-first order. It writes
+  `<run folder>/NN_<procedure stem>_Populate.sql`, numbered from `01` (wider
+  when there are more than 99) so name order is execution order. Each file
+  includes the staged definition and a new parameterless population procedure,
+  `<procedure>_Populate`, with one `EXEC` per CSV record. Unicode literals are
+  escaped; SQL Server converts values to the source procedure's parameter
+  types; output parameters receive NULL without capturing their values.
+  Existing files are never replaced. There is no `.polymock/populate/` folder.
+- `populate` is the MCP tool that executes a run's population SQL against the
+  target Docker container. It accepts `project_root` (validated like
+  `generate`'s), `run_dir` from `generate`, and a required `target` database
+  name from verified schema information or user input. It lists Docker
   contexts with `docker context ls`, and elicits a context. It then uses explicit
   `docker --context <name> ps --no-trunc` to list running containers and elicits
   a container name. Choices show names, with images in the prompt for context.
-  After selection, Python pairs `staged_procedures` and
-  `generated_data` in the order returned by `generate` (one CSV per procedure), and
-  writes `.polymock/populate/<procedure stem>_Populate_<CSV row count>.sql`.
-  Each file includes the copied definition and a new parameterless population
-  procedure with one `EXEC` per record. Unicode literals are escaped; SQL Server
-  converts values to the source procedure's parameter types. CSV headers must
-  match input parameters, in any order; output parameters receive NULL without
-  capturing their values. Repeating a count replaces its script;
-  other counts are preserved. Complete scripts are staged before replacement
-  so CSV errors leave existing scripts intact. It then calls
-  `execute_population_sql()` for each generated file, applying its procedure
+  After selection, it checks that `run_dir` is a run folder directly inside
+  `.polymock/generate/`, and calls `execute_population_sql()` for each
+  `*_Populate.sql` in it, sorted by name (parents first), applying its procedure
   definitions and executing its population procedure in the selected context,
-  container, and database. It returns `populate_path`, `docker_context`,
+  container, and database. It returns `run_dir`, `docker_context`,
   `container_name`, `database`, `sql_files`, and `status="executed"` only after
   all executions succeed. Failures raise a tool error; generated files remain.
+  Scripts are not wrapped in one transaction, so earlier scripts stay applied.
   Discovery failures, empty lists, and declined selections abort without a
   default target. Never switch Docker's active context for this workflow.
 - `execute_population_sql()` in `src/core/population.py` is the execution helper
