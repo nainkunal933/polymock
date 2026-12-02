@@ -8,10 +8,10 @@ shopping cart schema and try changes locally.
 - Python 3.12 or newer and uv 0.12.23 or newer.
 - Docker running Linux containers, with local port 27017 available.
 
-Run the following commands in PowerShell. From the repository root, enter this
+Run the following commands in a shell. From the repository root, enter this
 example's directory:
 
-```powershell
+```sh
 cd examples/shopping_cart
 ```
 
@@ -20,20 +20,20 @@ cd examples/shopping_cart
 Start a database container using the base MongoDB image. The Python script will
 initialize its collections separately.
 
-```powershell
+```sh
 docker run --name shopping-cart-local -p 127.0.0.1:27017:27017 -d mongodb/mongodb-community-server:9.0-ubi9-slim
 ```
 
 Wait for MongoDB to respond before running the script. Retry this command until
 it returns `ok: 1`:
 
-```powershell
+```sh
 docker exec shopping-cart-local mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'
 ```
 
 ## Create the collections
 
-```powershell
+```sh
 uv run --locked data/create_collections.py
 ```
 
@@ -47,18 +47,18 @@ Existing documents are preserved.
 
 To connect to a different MongoDB instance or port, set the connection URI first:
 
-```powershell
-$env:MONGODB_URI = 'mongodb://127.0.0.1:27018'
+```sh
+export MONGODB_URI='mongodb://127.0.0.1:27018'
 uv run --locked data/create_collections.py
 ```
 
-To return to the default connection, run `Remove-Item Env:MONGODB_URI`.
+To return to the default connection, run `unset MONGODB_URI`.
 
 ## Explore the data
 
 Open a MongoDB shell:
 
-```powershell
+```sh
 docker exec -it shopping-cart-local mongosh shopping_cart
 ```
 
@@ -74,7 +74,7 @@ Run `exit` to leave the shell. Inserts and updates must satisfy the validators.
 
 ## Stop and resume
 
-```powershell
+```sh
 docker stop shopping-cart-local
 docker start shopping-cart-local
 ```
