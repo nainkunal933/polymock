@@ -141,10 +141,12 @@ icon source, and `assets/icon.png` is a 512px render of it.
   resolvers. After all of them, the `generate` body looks up the selected
   candidate, checks and creates `.polymock/generate/` (inside the root, not a
   file; an empty folder may remain if a later check fails), and gets the
-  `schema.json` create procedure paths from `ordered_procedure_paths()` (in
-  `src/core/procedures.py`): those of every foreign-key parent (followed
-  transitively, each target once) before the candidate's own. A parent in
-  another database fails; cross-database parents are not supported yet. It
+  candidate and every foreign-key parent (followed transitively, depth first,
+  each target once) as `(database, name)` pairs, parents first and the
+  candidate last, from `ordered_targets()` (in `src/core/procedures.py`). A
+  parent in another database fails; cross-database parents are not supported
+  yet. `ordered_procedure_paths()` turns those targets into their
+  `schema.json` create procedure paths, in the same order. `generate`
   passes that list and the folder to `stage_procedure_files()`, which only
   validates and copies those files unchanged into it, in order, preserving
   filenames.
@@ -170,7 +172,9 @@ icon source, and `assets/icon.png` is a 512px render of it.
   password fields contain synthetic SHA-256 placeholder hashes, not plaintext.
   Table relationships and application-specific hash formats are not inferred.
   Each CSV is named `<procedure stem>.csv` inside its run folder. Incomplete
-  CSVs are removed on failure.
+  CSVs are removed on failure. `generate_data()` logs one INFO line per
+  procedure (`Generating <count> rows for <database>.<target> from <file>`) to
+  stderr through `MCPServer`'s logging setup.
   The target and count come from the `target` and `record_count` arguments or
   elicitation. The tool does not
   parse schema.md, scan for related files, return a prompt, or execute SQL.
