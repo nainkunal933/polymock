@@ -17,6 +17,7 @@ from core import (
     generate_data,
     generation_candidates,
     ordered_procedure_paths,
+    ordered_targets,
     stage_procedure_files,
     validate_project_root,
 )
@@ -90,9 +91,10 @@ def generate(
         if generate_dir.exists() and not generate_dir.is_dir():
             raise ValueError("The generate directory path is not a directory.")
         generate_dir.mkdir(parents=True, exist_ok=True)
-        procedure_paths = ordered_procedure_paths(
+        targets = ordered_targets(
             project_schema, candidate.database.database, candidate.name
         )
+        procedure_paths = ordered_procedure_paths(project_schema, targets)
         staged_procedures = stage_procedure_files(
             Path(project_root), procedure_paths, generate_dir
         )
@@ -107,7 +109,11 @@ def generate(
                 run_dir = generate_dir / f"{run_name}_{index}"
                 index += 1
         generated_data = generate_data(
-            staged_procedures, resolved_record_count.record_count, run_dir
+            candidates,
+            targets,
+            staged_procedures,
+            resolved_record_count.record_count,
+            run_dir,
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error

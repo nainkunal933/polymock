@@ -7,15 +7,17 @@ import shutil
 from .schema_file import ProjectSchema
 
 
-def ordered_procedure_paths(schema: ProjectSchema, database: str, target: str) -> list[str]:
-    """List the target's create procedures after those of every foreign-key parent.
+def ordered_targets(
+    schema: ProjectSchema, database: str, target: str,
+) -> list[tuple[str, str]]:
+    """List the target and its foreign-key parents as (database, name), parents first.
 
-    Parents are followed transitively, depth first, so each parent's procedures
-    come before its children's. Each target is visited once. A parent in a
-    different database than the requested target raises ValueError.
+    Parents are followed transitively, depth first, so each parent comes before
+    its children and the target comes last. Each target is visited once. A
+    parent in a different database than the requested target raises ValueError.
     """
     databases = {entry.database: entry for entry in schema.databases}
-    ordered: list[str] = []
+    ordered: list[tuple[str, str]] = []
     visited: set[tuple[str, str]] = set()
 
     def visit(database_name: str, target_name: str) -> None:
@@ -31,10 +33,22 @@ def ordered_procedure_paths(schema: ProjectSchema, database: str, target: str) -
                     "another database; cross-database parents are not supported yet."
                 )
             visit(foreign_key.references_database, foreign_key.references)
-        ordered.extend(schema_target.create_procedures)
+        ordered.append((database_name, target_name))
 
     visit(database, target)
     return ordered
+
+
+def ordered_procedure_paths(
+    schema: ProjectSchema, targets: list[tuple[str, str]],
+) -> list[str]:
+    """List the create procedures of the given (database, name) targets, in order."""
+    databases = {entry.database: entry for entry in schema.databases}
+    return [
+        path
+        for database_name, target_name in targets
+        for path in databases[database_name].targets[target_name].create_procedures
+    ]
 
 
 def stage_procedure_files(

@@ -1,6 +1,7 @@
 """Generation orchestration and prompts for the MCP server."""
 
 import csv
+import logging
 from pathlib import Path
 
 from faker import Faker
@@ -10,7 +11,10 @@ from .generation_strategies.sqlserver_generation import (
     read_procedure_signature,
     value_generator,
 )
+from .schema_file import GenerationCandidate
 from .schemas import SandboxContext
+
+logger = logging.getLogger(__name__)
 
 
 def build_generation_prompt(context: SandboxContext) -> str:
@@ -31,11 +35,19 @@ def build_generation_prompt(context: SandboxContext) -> str:
 
 
 def generate_data(
-    procedure_files: list[Path], record_count: int, output_dir: Path,
+    candidates: dict[str, GenerationCandidate],
+    targets: list[tuple[str, str]],
+    procedure_files: list[Path],
+    record_count: int,
+    output_dir: Path,
 ) -> list[Path]:
     """Stream exactly record_count rows per procedure, removing output on failure.
 
-    Headers are input parameter names without @, in declaration order. Each
+    Targets are generated one by one in the given (database, name) order, parents
+    first. Each target's schema.json create procedures are matched by filename
+    to procedure_files, the staged copies. Targets without create procedures are
+    skipped, and a procedure shared by several targets is generated once, for
+    the first. Headers are input parameter names without @, in declaration order. Each
     procedure produces a separate <procedure stem>.csv in output_dir, the run
     folder created by the caller. Values honor
     supported parameter types and dimensions; table constraints and application
@@ -47,15 +59,37 @@ def generate_data(
     if not procedure_files:
         raise ValueError("No creation procedure is available to generate CSV data.")
     fake = Faker("en_US")
+    schema_targets = {
+        (candidate.database.database, candidate.name): candidate.target
+        for candidate in candidates.values()
+    }
+    staged = {procedure.name: procedure for procedure in procedure_files}
     plans = []
-    for procedure in dict.fromkeys(procedure_files):
-        _, parameters = read_procedure_signature(procedure)
-        parameters = [parameter for parameter in parameters if not parameter.is_output]
-        generators = [value_generator(parameter, fake, record_count) for parameter in parameters]
-        plans.append((procedure, parameters, generators))
+    planned: set[Path] = set()
+    for target in targets:
+        schema_target = schema_targets.get(target)
+        if schema_target is None:
+            continue
+        for source_path in schema_target.create_procedures:
+            procedure = staged.get(Path(source_path).name)
+            if procedure is None:
+                raise ValueError(f"No staged procedure for {source_path}.")
+            if procedure in planned:
+                continue
+            planned.add(procedure)
+            _, parameters = read_procedure_signature(procedure)
+            parameters = [parameter for parameter in parameters if not parameter.is_output]
+            generators = [
+                value_generator(parameter, fake, record_count) for parameter in parameters
+            ]
+            plans.append((target, procedure, parameters, generators))
     outputs = []
     try:
-        for procedure, parameters, generators in plans:
+        for (database, name), procedure, parameters, generators in plans:
+            logger.info(
+                "Generating %d rows for %s.%s from %s",
+                record_count, database, name, procedure.name,
+            )
             destination, stream = open_csv(procedure, output_dir)
             outputs.append(destination)
             with stream:
