@@ -168,9 +168,16 @@ icon source, and `assets/icon.png` is a 512px render of it.
   declaration order; output parameters are excluded. Supported types include
   character strings with length bounds, integers, bit, decimal/numeric, money,
   float/real, date/time types, and uniqueidentifier. Unsupported signatures or
-  types fail explicitly. Integer ID fields use sequential values starting at 1;
-  password fields contain synthetic SHA-256 placeholder hashes, not plaintext.
-  Table relationships and application-specific hash formats are not inferred.
+  types fail explicitly. A parameter named in the target's `schema.json`
+  foreign keys (`parameters`, or `columns` when null; case-insensitive) skips
+  Faker: `foreign_key_columns()` in `src/core/resolver.py` maps it to the parent
+  CSV and column, and `foreign_key_resolver()` there picks random values
+  of the referenced column from the parent's first create procedure CSV in the
+  same run folder, read after the parent is written (each column independently;
+  a missing CSV, column, or rows fails). Self-references and parents without
+  create procedures use Faker. Other integer ID fields use sequential values
+  starting at 1; password fields contain synthetic SHA-256 placeholder hashes,
+  not plaintext. Application-specific hash formats are not inferred.
   Each CSV is named `<procedure stem>.csv` inside its run folder. Incomplete
   CSVs are removed on failure. `generate` buffers log lines in a `RunLog`
   (`src/core/logger.py`, `info()`/`error()`, each line
