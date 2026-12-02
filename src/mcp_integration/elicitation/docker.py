@@ -1,6 +1,5 @@
 """Docker context and container elicitation models and resolvers."""
 
-from pathlib import Path
 from typing import Annotated
 
 from mcp.server.mcpserver import Elicit, Resolve
@@ -10,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, create_model, field_validator
 from core.docker import list_docker_contexts, list_running_containers
 
 from ._common import _remove_elicitation_metadata
-from .project_root import ProjectRootInput
 
 
 class DockerChoiceInput(BaseModel):
@@ -43,11 +41,9 @@ def _docker_choice(message: str, options: list[str]) -> Elicit[DockerChoiceInput
     return Elicit(message, choice_model)
 
 
-def request_docker_context(project_root: str) -> Elicit[DockerChoiceInput]:
-    """Create the output folder and ask where the target container exists."""
+def request_docker_context() -> Elicit[DockerChoiceInput]:
+    """Ask which Docker context contains the target container."""
     try:
-        root = ProjectRootInput(project_root=project_root).project_root
-        (Path(root) / ".polymock" / "populate").mkdir(parents=True, exist_ok=True)
         contexts = list_docker_contexts()
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error

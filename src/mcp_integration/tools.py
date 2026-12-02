@@ -77,9 +77,9 @@ def generate(
     when a name exists in several databases; an unknown name fails and lists the
     valid targets. If schema.json is missing or invalid, run analyze again.
 
-    Returns project_root, target, procedure_paths, staged_procedures, record_count,
-    and generated_data; pass staged_procedures and generated_data to populate. No
-    database commands are executed.
+    Writes the CSVs, numbered population SQL scripts, and logs.txt into a new run
+    folder. Returns project_root, target, procedure_paths, record_count, and
+    run_dir; pass run_dir to populate. No database commands are executed.
     """
     candidates = {
         candidate.label: candidate for candidate in generation_candidates(project_schema)
@@ -130,6 +130,10 @@ def generate(
             run_dir,
             log,
         )
+        staged = {path.stem: path for path in staged_procedures}
+        create_population_sql(
+            [staged[path.stem] for path in generated_data], generated_data, run_dir
+        )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     finally:
@@ -139,58 +143,45 @@ def generate(
         "project_root": project_root,
         "target": resolved_target.target,
         "procedure_paths": procedure_paths,
-        "staged_procedures": [str(path) for path in staged_procedures],
         "record_count": resolved_record_count.record_count,
-        "generated_data": [str(path) for path in generated_data],
+        "run_dir": str(run_dir),
     }
 
 
 def populate(
-    project_root: str,
-    generated_data: list[str],
-    staged_procedures: list[str],
-    database: str,
+    project_root: Annotated[str, AfterValidator(validate_project_root)],
+    run_dir: Annotated[str, Field(description="The run_dir returned by generate.")],
+    target: Annotated[str, Field(description="Target database name, from verified schema information or user input.")],
     docker_context: Annotated[DockerChoiceInput, Resolve(request_docker_context)],
     container: Annotated[DockerChoiceInput, Resolve(request_docker_container)],
 ) -> dict[str, object]:
-    """Generate population SQL and execute it against the selected Docker container.
+    """Insert a generate run's records into a SQL Server database in Docker.
 
-    Supply project_root from analyze and generated_data and staged_procedures from generate.
-    Supply the target database name explicitly, using verified schema information
-    or user input. This tool writes records to that database.
-    Keep both lists in matching order, with one CSV per copied Create procedure.
-    Python creates the output folder, lists Docker contexts, and asks the user
-    which environment contains the container. Then it lists running containers
-    only in that context and asks the user to select a container name.
-    After selection, Python writes one SQL file per pair in .polymock/populate.
-    The file includes the copied definition and a new parameterless procedure
-    calling it once per CSV record. Names use the copied filename stem and actual
-    CSV row count: User_Create_Populate_50.sql. A matching count replaces that
-    script; a different count creates another file. CSV text is escaped and
-    converted by SQL Server to the source procedure's declared parameter types.
-    Then execute each file with docker exec and sqlcmd in the selected context
-    and container, applying the definitions and invoking the generated population
-    procedure. Authentication uses the container's SQLCMDPASSWORD or
-    MSSQL_SA_PASSWORD for the sa login. Docker's active context is unchanged.
-    Return populate_path, docker_context, container_name, database, sql_files, and
-    status="executed" only after all scripts execute successfully. Execution
-    failures raise a tool error; generated SQL files remain available.
+    Pass project_root and run_dir from generate, and target, the database name.
+    This tool writes records to the database. The user is asked for the Docker
+    context and then a running container. Returns run_dir, docker_context,
+    container_name, database, sql_files, and status="executed" once every script
+    succeeds; failures raise a tool error.
     """
-    root = ProjectRootInput(project_root=project_root).project_root
-    populate_path = Path(root) / ".polymock" / "populate"
     try:
-        if not database.strip():
+        if not target.strip():
             raise ValueError("The target database name is required.")
-        sql_files = create_population_sql(Path(root), staged_procedures, generated_data)
+        generate_dir = (Path(project_root) / ".polymock" / "generate").resolve()
+        run_path = Path(run_dir).resolve(strict=True)
+        if run_path.parent != generate_dir or not run_path.is_dir():
+            raise ValueError("run_dir must be a run folder inside .polymock/generate.")
+        sql_files = sorted(run_path.glob("*_Populate.sql"))
+        if not sql_files:
+            raise ValueError(f"No population scripts found in {run_path}.")
         for sql_file in sql_files:
-            execute_population_sql(sql_file, docker_context.choice, container.choice, database)
+            execute_population_sql(sql_file, docker_context.choice, container.choice, target)
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {
-        "populate_path": str(populate_path),
+        "run_dir": str(run_path),
         "docker_context": docker_context.choice,
         "container_name": container.choice,
-        "database": database,
+        "database": target,
         "sql_files": [str(path) for path in sql_files],
         "status": "executed",
     }
