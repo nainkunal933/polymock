@@ -140,12 +140,14 @@ icon source, and `assets/icon.png` is a 512px render of it.
   `resolve_generation_target` (injected as `resolved_target`), and the count
   resolvers. After all of them, the `generate` body looks up the selected
   candidate, checks and creates `.polymock/generate/` (inside the root, not a
-  file; an empty folder may remain if a later check fails), and passes it to
-  `copy_procedure_files()`, which only validates and copies `schema.json` create
-  procedure files unchanged into it, preserving filenames: those of every
-  foreign-key parent (followed transitively, each target once) before the
-  candidate's own. A parent in another database fails; cross-database parents
-  are not supported yet.
+  file; an empty folder may remain if a later check fails), and gets the
+  `schema.json` create procedure paths from `ordered_procedure_paths()` (in
+  `src/core/procedures.py`): those of every foreign-key parent (followed
+  transitively, each target once) before the candidate's own. A parent in
+  another database fails; cross-database parents are not supported yet. It
+  passes that list and the folder to `stage_procedure_files()`, which only
+  validates and copies those files unchanged into it, in order, preserving
+  filenames.
   Sources and destinations are
   validated before copying; identical existing copies are reused, while missing
   sources, paths outside the root, and filename/content conflicts fail without
@@ -153,9 +155,10 @@ icon source, and `assets/icon.png` is a 512px render of it.
   Duplicate source paths are copied once. Staging errors therefore surface after
   the count is resolved.
   There are no objective or values arguments. The tool returns `project_root`,
-  `target`, `copied_files`
+  `target`, `procedure_paths` (the root-relative source paths from
+  `ordered_procedure_paths()`, parents first), `staged_procedures`
   (destination paths, including reused copies), integer `record_count`, and
-  `csv_files`. After count acceptance, Python uses Faker to stream exactly that
+  `generated_data`. After count acceptance, Python uses Faker to stream exactly that
   many data rows per copied SQL Server Create procedure into CSV files in a new
   run folder, `.polymock/generate/<UTC timestamp>/` (e.g. `20261130T140512Z`,
   with `_2`, `_3`, ... only if that name exists). Procedures stay shared in
@@ -177,14 +180,14 @@ icon source, and `assets/icon.png` is a 512px render of it.
 - Keep MCP stdout reserved for protocol traffic; send diagnostic logging to stderr.
   MCP host authentication is separate from direct provider API authentication.
 - `populate` is the MCP tool that executes population SQL against the target
-  Docker container. It accepts `project_root`, `csv_files`, and `copied_files`
+  Docker container. It accepts `project_root`, `generated_data`, and `staged_procedures`
   from the earlier tools, plus a required `database` name from verified schema
   information or user input. It creates `.polymock/populate`, lists Docker
   contexts with `docker context ls`, and elicits a context. It then uses explicit
   `docker --context <name> ps --no-trunc` to list running containers and elicits
   a container name. Choices show names, with images in the prompt for context.
-  After selection, Python pairs `copied_files` and
-  `csv_files` in the order returned by `generate` (one CSV per procedure), and
+  After selection, Python pairs `staged_procedures` and
+  `generated_data` in the order returned by `generate` (one CSV per procedure), and
   writes `.polymock/populate/<procedure stem>_Populate_<CSV row count>.sql`.
   Each file includes the copied definition and a new parameterless population
   procedure with one `EXEC` per record. Unicode literals are escaped; SQL Server

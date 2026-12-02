@@ -11,12 +11,13 @@ from pydantic import AfterValidator, Field
 from core import (
     ProjectSchema,
     build_schema_analysis_prompt,
-    copy_procedure_files,
     create_file_inventory,
     create_population_sql,
     execute_population_sql,
-    generate_csv_files,
+    generate_data,
     generation_candidates,
+    ordered_procedure_paths,
+    stage_procedure_files,
     validate_project_root,
 )
 
@@ -74,8 +75,9 @@ def generate(
     when a name exists in several databases; an unknown name fails and lists the
     valid targets. If schema.json is missing or invalid, run analyze again.
 
-    Returns project_root, target, copied_files, record_count, and csv_files; pass
-    copied_files and csv_files to populate. No database commands are executed.
+    Returns project_root, target, procedure_paths, staged_procedures, record_count,
+    and generated_data; pass staged_procedures and generated_data to populate. No
+    database commands are executed.
     """
     candidates = {
         candidate.label: candidate for candidate in generation_candidates(project_schema)
@@ -88,12 +90,11 @@ def generate(
         if generate_dir.exists() and not generate_dir.is_dir():
             raise ValueError("The generate directory path is not a directory.")
         generate_dir.mkdir(parents=True, exist_ok=True)
-        copied_files = copy_procedure_files(
-            Path(project_root),
-            project_schema,
-            candidate.database.database,
-            candidate.name,
-            generate_dir,
+        procedure_paths = ordered_procedure_paths(
+            project_schema, candidate.database.database, candidate.name
+        )
+        staged_procedures = stage_procedure_files(
+            Path(project_root), procedure_paths, generate_dir
         )
         run_name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         run_dir = generate_dir / run_name
@@ -105,31 +106,32 @@ def generate(
             except FileExistsError:
                 run_dir = generate_dir / f"{run_name}_{index}"
                 index += 1
-        csv_files = generate_csv_files(
-            copied_files, resolved_record_count.record_count, run_dir
+        generated_data = generate_data(
+            staged_procedures, resolved_record_count.record_count, run_dir
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
     return {
         "project_root": project_root,
         "target": resolved_target.target,
-        "copied_files": [str(path) for path in copied_files],
+        "procedure_paths": procedure_paths,
+        "staged_procedures": [str(path) for path in staged_procedures],
         "record_count": resolved_record_count.record_count,
-        "csv_files": [str(path) for path in csv_files],
+        "generated_data": [str(path) for path in generated_data],
     }
 
 
 def populate(
     project_root: str,
-    csv_files: list[str],
-    copied_files: list[str],
+    generated_data: list[str],
+    staged_procedures: list[str],
     database: str,
     docker_context: Annotated[DockerChoiceInput, Resolve(request_docker_context)],
     container: Annotated[DockerChoiceInput, Resolve(request_docker_container)],
 ) -> dict[str, object]:
     """Generate population SQL and execute it against the selected Docker container.
 
-    Supply project_root from analyze and csv_files and copied_files from generate.
+    Supply project_root from analyze and generated_data and staged_procedures from generate.
     Supply the target database name explicitly, using verified schema information
     or user input. This tool writes records to that database.
     Keep both lists in matching order, with one CSV per copied Create procedure.
@@ -155,7 +157,7 @@ def populate(
     try:
         if not database.strip():
             raise ValueError("The target database name is required.")
-        sql_files = create_population_sql(Path(root), copied_files, csv_files)
+        sql_files = create_population_sql(Path(root), staged_procedures, generated_data)
         for sql_file in sql_files:
             execute_population_sql(sql_file, docker_context.choice, container.choice, database)
     except (OSError, ValueError) as error:
