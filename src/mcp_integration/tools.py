@@ -10,6 +10,7 @@ from pydantic import AfterValidator, Field
 
 from core import (
     ProjectSchema,
+    RunLog,
     build_schema_analysis_prompt,
     create_file_inventory,
     create_population_sql,
@@ -85,19 +86,14 @@ def generate(
     }
     candidate = candidates[resolved_target.target]
     generate_dir = (Path(project_root) / ".polymock" / "generate").resolve()
+    log = RunLog()
+    run_dir = None
     try:
         if not generate_dir.is_relative_to(Path(project_root)):
             raise ValueError("The generate directory must be inside the project root.")
         if generate_dir.exists() and not generate_dir.is_dir():
             raise ValueError("The generate directory path is not a directory.")
         generate_dir.mkdir(parents=True, exist_ok=True)
-        targets = ordered_targets(
-            project_schema, candidate.database.database, candidate.name
-        )
-        procedure_paths = ordered_procedure_paths(project_schema, targets)
-        staged_procedures = stage_procedure_files(
-            Path(project_root), procedure_paths, generate_dir
-        )
         run_name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         run_dir = generate_dir / run_name
         index = 2
@@ -108,15 +104,37 @@ def generate(
             except FileExistsError:
                 run_dir = generate_dir / f"{run_name}_{index}"
                 index += 1
+        log.info(
+            f"Target {resolved_target.target}, "
+            f"record count {resolved_record_count.record_count}"
+        )
+        targets = ordered_targets(
+            project_schema, candidate.database.database, candidate.name
+        )
+        log.info(
+            "Targets in order: "
+            + ", ".join(f"{database}.{name}" for database, name in targets)
+        )
+        procedure_paths = ordered_procedure_paths(project_schema, targets)
+        staged_procedures = stage_procedure_files(
+            Path(project_root), procedure_paths, generate_dir
+        )
+        log.info(
+            "Staged procedures: " + ", ".join(path.name for path in staged_procedures)
+        )
         generated_data = generate_data(
             candidates,
             targets,
             staged_procedures,
             resolved_record_count.record_count,
             run_dir,
+            log,
         )
     except (OSError, ValueError) as error:
         raise ToolError(str(error)) from error
+    finally:
+        if run_dir is not None:
+            log.write(run_dir / "logs.txt")
     return {
         "project_root": project_root,
         "target": resolved_target.target,

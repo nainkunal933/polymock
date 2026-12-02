@@ -140,7 +140,7 @@ icon source, and `assets/icon.png` is a 512px render of it.
   `resolve_generation_target` (injected as `resolved_target`), and the count
   resolvers. After all of them, the `generate` body looks up the selected
   candidate, checks and creates `.polymock/generate/` (inside the root, not a
-  file; an empty folder may remain if a later check fails), and gets the
+  file), creates the run folder (below) before staging, and gets the
   candidate and every foreign-key parent (followed transitively, depth first,
   each target once) as `(database, name)` pairs, parents first and the
   candidate last, from `ordered_targets()` (in `src/core/procedures.py`). A
@@ -172,9 +172,14 @@ icon source, and `assets/icon.png` is a 512px render of it.
   password fields contain synthetic SHA-256 placeholder hashes, not plaintext.
   Table relationships and application-specific hash formats are not inferred.
   Each CSV is named `<procedure stem>.csv` inside its run folder. Incomplete
-  CSVs are removed on failure. `generate_data()` logs one INFO line per
-  procedure (`Generating <count> rows for <database>.<target> from <file>`) to
-  stderr through `MCPServer`'s logging setup.
+  CSVs are removed on failure. `generate` buffers log lines in a `RunLog`
+  (`src/core/logger.py`, `info()`/`error()`, each line
+  `<UTC timestamp> <LEVEL> <message>`): the target and count, the ordered
+  targets, the staged procedure filenames, and, from `generate_data()`, one line
+  per procedure (`Generating <count> rows for <database>.<target> from <file>`).
+  Once the run folder exists, the buffer is written to `logs.txt` in it when the
+  run ends, on success or failure; a failed run leaves its folder with
+  `logs.txt` and no CSVs. Failures before the run folder exists write no log.
   The target and count come from the `target` and `record_count` arguments or
   elicitation. The tool does not
   parse schema.md, scan for related files, return a prompt, or execute SQL.

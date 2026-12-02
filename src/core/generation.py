@@ -1,7 +1,6 @@
 """Generation orchestration and prompts for the MCP server."""
 
 import csv
-import logging
 from pathlib import Path
 
 from faker import Faker
@@ -11,10 +10,9 @@ from .generation_strategies.sqlserver_generation import (
     read_procedure_signature,
     value_generator,
 )
+from .logger import RunLog
 from .schema_file import GenerationCandidate
 from .schemas import SandboxContext
-
-logger = logging.getLogger(__name__)
 
 
 def build_generation_prompt(context: SandboxContext) -> str:
@@ -40,6 +38,7 @@ def generate_data(
     procedure_files: list[Path],
     record_count: int,
     output_dir: Path,
+    log: RunLog,
 ) -> list[Path]:
     """Stream exactly record_count rows per procedure, removing output on failure.
 
@@ -86,9 +85,8 @@ def generate_data(
     outputs = []
     try:
         for (database, name), procedure, parameters, generators in plans:
-            logger.info(
-                "Generating %d rows for %s.%s from %s",
-                record_count, database, name, procedure.name,
+            log.info(
+                f"Generating {record_count} rows for {database}.{name} from {procedure.name}"
             )
             destination, stream = open_csv(procedure, output_dir)
             outputs.append(destination)
