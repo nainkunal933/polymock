@@ -1,10 +1,10 @@
 -- Replaces all non-key fields; pass NULL explicitly to clear a nullable field.
--- @Password must contain an application-generated password hash, never plaintext.
 CREATE OR ALTER PROCEDURE [dbo].[User_Update]
     @UserID INT,
     @Username NVARCHAR(50),
     @Email NVARCHAR(255),
-    @Password NVARCHAR(255),
+    @FirstName NVARCHAR(100),
+    @LastName NVARCHAR(100),
     @Bio NVARCHAR(MAX),
     @ProfilePicture NVARCHAR(255)
 AS
@@ -15,10 +15,11 @@ BEGIN
     UPDATE [dbo].[User]
     SET [Username] = @Username,
         [Email] = @Email,
-        [Password] = @Password,
+        [FirstName] = @FirstName,
+        [LastName] = @LastName,
         [Bio] = @Bio,
         [ProfilePicture] = @ProfilePicture
-    OUTPUT INSERTED.[UserID], INSERTED.[Username], INSERTED.[Email], INSERTED.[Bio], INSERTED.[ProfilePicture]
+    OUTPUT INSERTED.[UserID], INSERTED.[Username], INSERTED.[Email], INSERTED.[FirstName], INSERTED.[LastName], INSERTED.[Bio], INSERTED.[ProfilePicture]
     WHERE [UserID] = @UserID;
 
     IF @@ROWCOUNT = 0
