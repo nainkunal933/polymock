@@ -10,7 +10,7 @@ Includes CRUD stored procedures for each table.
 With Docker running Linux containers, execute from the repository root in a shell:
 
 ```sh
-docker build --pull -t polymock-blog ./examples/blog
+docker build --pull -t polymock-blog ./examples/blog/msql
 export MSSQL_SA_PASSWORD='<strong-password>'
 docker run --name polymock-blog -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD -p 127.0.0.1:1433:1433 -d polymock-blog
 docker logs -f polymock-blog
