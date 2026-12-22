@@ -17,7 +17,7 @@ Python 3.12 is selected by `.python-version`; `pyproject.toml` requires Python
 - `src/models/` contains unused adapter contracts and placeholder provider
   implementations. The MCP host manages agent conversations; Polymock does not
   provide its own agent runtime.
-- `examples/blog/` contains a SQL Server example with table definitions, stored
+- `examples/blog/msql/` contains a SQL Server example with table definitions, stored
   procedures, and Docker setup. `entrypoint.sh` waits for SQL Server, then runs
   `init.sql` with sqlcmd to create the Blog database and missing
   tables in foreign key order on startup. Initialization failures stop the
