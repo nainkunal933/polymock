@@ -10,7 +10,6 @@ dependencies = [
     "mcp==2.3.0",
     "pathspec==1.1.1",
     "pydantic==2.14.1",
-    "python-dotenv==1.2.4",
 ]
 
 [tool.uv]

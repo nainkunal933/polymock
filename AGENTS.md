@@ -8,7 +8,7 @@ Polymock is a local MCP server for preparing sandbox data.
 Python 3.12 is selected by `.python-version`; `pyproject.toml` requires Python
 3.12 or newer and uv 0.12.23 or newer.
 
-- `src/main.py` loads the project environment and starts the MCP server directly.
+- `src/main.py` starts the MCP server directly.
   There is no interactive CLI or subcommand parser.
 - `src/core/` owns shared context validation, domain models, file inventory, and
   generation prompts. Put reusable business logic here rather than in entry points.
