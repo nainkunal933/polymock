@@ -1,7 +1,7 @@
 name: Update PR description
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   describe:
+    # Fork PRs do not receive the OpenAI secret or a write token.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
