@@ -14,36 +14,48 @@ concurrency:
 
 jobs:
   prepare:
-    name: Select release version
+    name: Read release version
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       publish: ${{ steps.version.outputs.publish }}
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
       - name: Install uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
           version: '0.12.23'
-      - name: Select version from merged PR labels
+      # The PR already set the version, so release what pyproject.toml says.
+      - name: Read the version and check whether it is released
         id: version
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { prepareRelease } = require('./.github/scripts/release.cjs');
-            const result = await prepareRelease({ github, context });
-            for (const [name, value] of Object.entries(result)) core.setOutput(name, value);
-            core.info(JSON.stringify(result));
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(uv version --short)
+          tag="v$version"
+          publish=true
+          if gh release view "$tag" >/dev/null 2>&1; then
+            publish=false
+            echo "::notice title=Nothing to release::$tag is already released."
+          else
+            # Peeled (^{}) refs sort last, giving the commit behind an annotated tag.
+            tagged=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f 1)
+            if [[ -n "$tagged" && "$tagged" != "$GITHUB_SHA" ]]; then
+              echo "::error::$tag already points to another commit ($tagged)."
+              exit 1
+            fi
+            echo "::notice title=Releasing::$tag"
+          fi
+          {
+            echo "version=$version"
+            echo "tag=$tag"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.target }}
@@ -77,11 +89,6 @@ jobs:
         with:
           version: '0.12.23'
           enable-cache: true
-      - name: Set release version
-        env:
-          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-        shell: bash
-        run: uv version "$RELEASE_VERSION" --no-sync
       - name: Install locked build dependencies
         run: uv sync --locked --group build
       - name: Check dependencies
@@ -122,7 +129,6 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: actions/checkout@v4
       - name: Download native archives
         uses: actions/download-artifact@v4
         with:
@@ -175,14 +181,19 @@ jobs:
               --annotation "org.opencontainers.image.description=Polymock native executable for ${target}" \
               "${archive}:${media_type}"
           done
-      - name: Publish GitHub Release
-        uses: actions/github-script@v7
+      - name: Create the tag and GitHub Release
+        shell: bash
+        working-directory: artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
-        with:
-          script: |
-            const { publishRelease } = require('./.github/scripts/release.cjs');
-            const result = await publishRelease({ github, context, tag: process.env.RELEASE_TAG });
-            core.info(`${process.env.RELEASE_TAG}: ${result}`);
+        run: |
+          gh release create "$RELEASE_TAG" \
+            polymock-linux-x86_64.tar.gz \
+            polymock-windows-x86_64.zip \
+            polymock-macos-arm64.tar.gz \
+            polymock-macos-x86_64.tar.gz \
+            --target "$GITHUB_SHA" \
+            --title "Polymock $RELEASE_TAG" \
+            --generate-notes
