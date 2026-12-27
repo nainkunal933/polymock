@@ -15,9 +15,7 @@ To check local changes, run `claude plugin validate .` and
 connected with `/mcp`. From a separate project, pass the absolute path to
 the Polymock checkout to `--plugin-dir`.
 
-Bump `.claude-plugin/plugin.json`'s version when shipping plugin updates. The
-**Check versions** workflow fails a PR unless `pyproject.toml`, `uv.lock`, and
-both `plugin.json` files have the same version.
+CI updates the plugin versions on each PR; see [Releases](#releases).
 For the official directory, submit the repository root as a **Plugin bundle**
 through the [Claude developer portal](https://claude.ai/directory/manage).
 
@@ -50,8 +48,20 @@ Before merging a PR, apply a release label:
 | `release:minor` | New features |
 | `release:major` | Breaking changes |
 
-Unlabeled PRs default to patch. When multiple unreleased PRs are included, the
-largest bump wins. After all builds succeed on `main`, CI creates the Git tag and
+Unlabeled PRs default to patch, and the largest label wins. The **Bump version**
+workflow applies the label to the version on `main` and commits the result to the
+PR in `pyproject.toml`, `uv.lock`, and both `plugin.json` files. Changing the label
+recalculates it. Run `git pull` before pushing more work to the PR.
+
+The same workflow then fails the PR unless those files agree and the version is
+higher than the one on `main`. Update the PR branch after another PR merges to
+get the next version. If the version lines conflict, keep either side; CI corrects
+them. CI cannot push to fork PRs, so a maintainer must bump those by hand.
+
+The bump is pushed with a write-enabled deploy key, stored as the
+`VERSION_BUMP_DEPLOY_KEY` Actions secret, so that the PR checks run on it.
+
+After all builds succeed on `main`, CI creates the Git tag and
 release automatically. Download binaries from **GitHub Releases**.
 
 The same archives are also published to **GitHub Packages** in GHCR, before the
