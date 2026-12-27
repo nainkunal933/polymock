@@ -60,7 +60,7 @@ jobs:
 
           Path('artifacts').mkdir()
           with tempfile.TemporaryDirectory() as staging:
-              for source in (Path('dist') / os.environ['EXECUTABLE'], Path('README.md'), Path('LICENSE')):
+              for source in (Path('dist') / os.environ['EXECUTABLE'], Path('README.md'), Path('LICENSE.txt')):
                   shutil.copy2(source, staging)
               archive_format = 'zip' if os.name == 'nt' else 'gztar'
               shutil.make_archive('artifacts/polymock-' + os.environ['TARGET'], archive_format, staging)
