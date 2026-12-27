@@ -1,0 +1,42 @@
+name: Check versions
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Versions match
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.12.23'
+          enable-cache: true
+      - name: Check uv.lock matches pyproject.toml
+        run: uv sync --locked
+      - name: Check plugin versions match pyproject.toml
+        # Run even if the lockfile check fails, to report every mismatch at once.
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          project=$(uv version --short)
+          echo "pyproject.toml: $project"
+          status=0
+          for manifest in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+            version=$(jq -r '.version // "missing"' "$manifest")
+            echo "$manifest: $version"
+            if [[ "$version" != "$project" ]]; then
+              echo "::error file=$manifest::Version is $version, but pyproject.toml has $project."
+              status=1
+            fi
+          done
+          exit "$status"
