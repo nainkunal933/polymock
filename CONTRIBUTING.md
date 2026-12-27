@@ -15,7 +15,9 @@ To check local changes, run `claude plugin validate .` and
 connected with `/mcp`. From a separate project, pass the absolute path to
 the Polymock checkout to `--plugin-dir`.
 
-Bump `.claude-plugin/plugin.json`'s version when shipping plugin updates.
+Bump `.claude-plugin/plugin.json`'s version when shipping plugin updates. The
+**Check versions** workflow fails a PR unless `pyproject.toml`, `uv.lock`, and
+both `plugin.json` files have the same version.
 For the official directory, submit the repository root as a **Plugin bundle**
 through the [Claude developer portal](https://claude.ai/directory/manage).
 
