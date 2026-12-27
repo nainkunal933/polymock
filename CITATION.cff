@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If you use Polymock, please cite it as below."
+title: "Polymock"
+type: software
+abstract: "A local MCP server that generates synthetic sandbox data for databases."
+authors:
+  - family-names: "Nain"
+    given-names: "Kunal"
+    orcid: "https://orcid.org/0009-0004-9522-7888"
+license: MIT
+repository-code: "https://github.com/nainkunal933/polymock"
