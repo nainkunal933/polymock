@@ -61,8 +61,8 @@ them. CI cannot push to fork PRs, so a maintainer must bump those by hand.
 The bump is pushed with a write-enabled deploy key, stored as the
 `VERSION_BUMP_DEPLOY_KEY` Actions secret, so that the PR checks run on it.
 
-After all builds succeed on `main`, CI creates the Git tag and
-release automatically. Download binaries from **GitHub Releases**.
+After a merge, CI builds the version in `pyproject.toml`. When all builds succeed,
+it creates the Git tag and release. A version that is already released is skipped. Download binaries from **GitHub Releases**.
 
 The same archives are also published to **GitHub Packages** in GHCR, before the
 GitHub Release is created. Install ORAS, then download a platform archive with:
