@@ -269,8 +269,10 @@ icon source, and `assets/icon.png` is a 512px render of it.
   entry-point or packaging changes, initialize an MCP session and list tools, and
   build when relevant. Documentation-only changes do not require rebuilding the
   executable.
-- PR CI checks that `pyproject.toml`, `uv.lock`, and both `plugin.json` versions
-  match, checks dependencies, and builds native executables for Linux x86_64,
+- PR CI sets the version from the PR's `release:*` label (default patch) and commits
+  it to `pyproject.toml`, `uv.lock`, and both `plugin.json` files, so do not bump
+  versions by hand. It then checks that those versions match and are higher than `main`'s,
+  checks dependencies, and builds native executables for Linux x86_64,
   Windows x86_64, and macOS arm64/x86_64. Release automation runs on `main`; follow
   `CONTRIBUTING.md` for release labels and versioning.
   After all builds succeed, it publishes native archives as OCI artifacts to GHCR

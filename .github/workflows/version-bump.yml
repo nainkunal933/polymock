@@ -1,0 +1,133 @@
+name: Bump version
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# Every run recalculates from scratch, so only the newest one matters.
+concurrency:
+  group: version-bump-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  versions:
+    # The main ruleset requires this job by name.
+    name: Bump and validate version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    env:
+      # Fork PRs do not receive the deploy key, so they are only validated.
+      CAN_PUSH: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - name: Require the deploy key
+        if: env.CAN_PUSH == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.VERSION_BUMP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::Add the VERSION_BUMP_DEPLOY_KEY Actions secret. See CONTRIBUTING.md."
+            exit 1
+          fi
+      # Pushes made with the deploy key start the PR checks; GITHUB_TOKEN pushes do not.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CAN_PUSH == 'true' && github.head_ref || github.ref }}
+          ssh-key: ${{ secrets.VERSION_BUMP_DEPLOY_KEY }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.12.23'
+      - name: Calculate the next version
+        id: next
+        if: env.CAN_PUSH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          labels=$(gh pr view "$PR_URL" --json labels --jq '.labels[].name')
+          level=patch
+          if grep -qx 'release:major' <<< "$labels"; then
+            level=major
+          elif grep -qx 'release:minor' <<< "$labels"; then
+            level=minor
+          fi
+
+          # Start from main, because a release is published minutes after its merge.
+          # Calculate in a copy of its pyproject.toml, leaving the PR's files alone.
+          mkdir -p "$RUNNER_TEMP/main"
+          git fetch --quiet --depth=1 origin main
+          git show FETCH_HEAD:pyproject.toml > "$RUNNER_TEMP/main/pyproject.toml"
+          current=$(uv version --short --directory "$RUNNER_TEMP/main")
+          uv version --bump "$level" --frozen --directory "$RUNNER_TEMP/main"
+          next=$(uv version --short --directory "$RUNNER_TEMP/main")
+
+          echo "Version on main: $current"
+          echo "Bump level:      $level"
+          echo "Next version:    $next"
+          echo "::notice title=Next version::$current -> $next ($level)"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+      - name: Update the version files
+        if: env.CAN_PUSH == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          uv version "$VERSION" --no-sync
+          for manifest in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+            updated=$(jq --arg version "$VERSION" '.version = $version' "$manifest")
+            printf '%s\n' "$updated" > "$manifest"
+          done
+      - name: Commit and push the bump
+        if: env.CAN_PUSH == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+        run: |
+          files=(pyproject.toml uv.lock .claude-plugin/plugin.json .codex-plugin/plugin.json)
+          if git diff --quiet -- "${files[@]}"; then
+            echo "Already at $VERSION."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Bump version to $VERSION" -- "${files[@]}"
+          git push
+      - name: Check uv.lock matches pyproject.toml
+        run: uv sync --locked
+      - name: Check plugin versions match pyproject.toml
+        shell: bash
+        run: |
+          project=$(uv version --short)
+          echo "pyproject.toml: $project"
+          status=0
+          for manifest in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+            version=$(jq -r '.version // "missing"' "$manifest")
+            echo "$manifest: $version"
+            if [[ "$version" != "$project" ]]; then
+              echo "::error file=$manifest::Version is $version, but pyproject.toml has $project."
+              status=1
+            fi
+          done
+          exit "$status"
+      - name: Check the version is higher than main
+        shell: bash
+        run: |
+          project=$(uv version --short)
+          git fetch --quiet --depth=1 origin main
+          main=$(git show FETCH_HEAD:pyproject.toml |
+            python -c "import sys, tomllib; print(tomllib.load(sys.stdin.buffer)['project']['version'])")
+          echo "main: $main, this PR: $project"
+          highest=$(printf '%s\n' "$main" "$project" | sort -V | tail -n 1)
+          if [[ "$project" == "$main" || "$project" != "$highest" ]]; then
+            echo "::error file=pyproject.toml::Version $project must be higher than $main on main."
+            exit 1
+          fi
