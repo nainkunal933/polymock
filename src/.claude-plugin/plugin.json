@@ -1,6 +1,6 @@
 {
   "name": "polymock",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Generate synthetic sandbox data and populate SQL Server running in Docker.",
   "author": {
     "name": "nainkunal933"
@@ -18,7 +18,7 @@
         "--locked",
         "--project",
         "${CLAUDE_PLUGIN_ROOT}/pyproject.toml",
-        "${CLAUDE_PLUGIN_ROOT}/src/main.py"
+        "${CLAUDE_PLUGIN_ROOT}/main.py"
       ]
     }
   }

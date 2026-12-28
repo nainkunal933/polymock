@@ -10,20 +10,20 @@ claude plugin marketplace add nainkunal933/polymock
 claude plugin install polymock@polymock-marketplace
 ```
 
-To check local changes, run `claude plugin validate .` and
-`claude --plugin-dir .` from the PolyMock checkout. Confirm the server is
+To check local changes, run `claude plugin validate ./src` and
+`claude --plugin-dir ./src` from the PolyMock checkout. Confirm the server is
 connected with `/mcp`. From a separate project, pass the absolute path to
-the PolyMock checkout to `--plugin-dir`.
+the PolyMock checkout's `src` folder to `--plugin-dir`.
 
 CI updates the plugin versions on each PR; see [Releases](#releases).
-For the official directory, submit the repository root as a **Plugin bundle**
+For the official directory, submit the `src` folder as a **Plugin bundle**
 through the [Claude developer portal](https://claude.ai/directory/manage).
 
 ## Build an executable
 
 ```sh
-uv sync --locked --group build
-uv run --locked --group build scripts/build.py
+uv sync --directory src --locked --group build
+uv run --project src --locked --group build scripts/build.py
 ```
 
 This creates `dist/polymock` (Linux/macOS) or `dist/polymock.exe` (Windows) for
@@ -62,7 +62,7 @@ Before merging a PR, apply a release label:
 
 Unlabeled PRs default to patch, and the largest label wins. The **Bump version**
 workflow applies the label to the version on `main` and commits the result to the
-PR in `pyproject.toml`, `uv.lock`, and both `plugin.json` files. Changing the label
+PR in `pyproject.toml`, `uv.lock`, and both `plugin.json` files, all under `src/`. Changing the label
 recalculates it. Run `git pull` before pushing more work to the PR.
 
 The same workflow then fails the PR unless those files agree and the version is
@@ -73,7 +73,7 @@ them. CI cannot push to fork PRs, so a maintainer must bump those by hand.
 The bump is pushed with a write-enabled deploy key, stored as the
 `VERSION_BUMP_DEPLOY_KEY` Actions secret, so that the PR checks run on it.
 
-After a merge, CI builds the version in `pyproject.toml`. When all builds succeed,
+After a merge, CI builds the version in `src/pyproject.toml`. When all builds succeed,
 it creates the Git tag and release. A version that is already released is skipped. Download binaries from **GitHub Releases**.
 
 The same archives are also published to **GitHub Packages** in GHCR, before the
