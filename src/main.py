@@ -1,4 +1,4 @@
-"""Start Polymock's local MCP server over STDIO."""
+"""Start PolyMock's local MCP server over STDIO."""
 
 import sys
 
@@ -9,7 +9,7 @@ def main() -> None:
     """Serve MCP requests."""
     server = PolymockMCPServer()
     print(
-        "Starting Polymock MCP server over STDIO. Press Ctrl+C to stop.",
+        "Starting PolyMock MCP server over STDIO. Press Ctrl+C to stop.",
         file=sys.stderr,
         flush=True,
     )

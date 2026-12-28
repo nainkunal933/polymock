@@ -1,4 +1,4 @@
-"""Shared Polymock business logic."""
+"""Shared PolyMock business logic."""
 
 from .analyze import build_schema_analysis_prompt
 from .context import build_context, normalize_target_options, normalize_values

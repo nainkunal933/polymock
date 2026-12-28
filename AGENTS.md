@@ -1,10 +1,10 @@
-# Agent guide for Polymock
+# Agent guide for PolyMock
 
 This file applies to the entire repository. Keep it aligned with the code.
 
 ## Project and architecture
 
-Polymock is a local MCP server for preparing sandbox data.
+PolyMock is a local MCP server for preparing sandbox data.
 Python 3.12 is selected by `.python-version`; `pyproject.toml` requires Python
 3.12 or newer and uv 0.12.23 or newer.
 
@@ -15,7 +15,7 @@ Python 3.12 is selected by `.python-version`; `pyproject.toml` requires Python
 - `src/mcp_integration/` owns MCP tool registration, tool wrappers, and project-root
   elicitation. Keep MCP-specific dependencies and behavior in this layer.
 - `src/models/` contains unused adapter contracts and placeholder provider
-  implementations. The MCP host manages agent conversations; Polymock does not
+  implementations. The MCP host manages agent conversations; PolyMock does not
   provide its own agent runtime.
 - `examples/blog/msql/` contains a SQL Server example with table definitions, stored
   procedures, and Docker setup. `entrypoint.sh` waits for SQL Server, then runs
@@ -251,7 +251,7 @@ icon source, and `assets/icon.png` is a 512px render of it.
 - Update `README.md` only with explicit developer permission. A code change alone
   does not authorize a README update; do not update it routinely with each edit.
 - The README is the repository's quick-start guide. Keep approved edits very
-  succinct and focused on what users need to install, configure, and run Polymock.
+  succinct and focused on what users need to install, configure, and run PolyMock.
   Leave implementation details and exhaustive feature lists out of the README.
 
 ## Validation and delivery

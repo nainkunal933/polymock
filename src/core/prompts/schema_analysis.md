@@ -95,7 +95,7 @@ tables. Report missing definitions, unsupported assumptions, and unresolved issu
 Do not include diagrams.
 
 Then write .polymock/schema.json relative to the project root: the
-machine-readable companion that Polymock code reads to generate data. Derive it
+machine-readable companion that PolyMock code reads to generate data. Derive it
 from the same inspection as schema.md; the two must agree. Replace any existing
 schema.json completely. It must be one JSON object that validates against this
 JSON Schema:

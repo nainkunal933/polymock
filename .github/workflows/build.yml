@@ -178,7 +178,7 @@ jobs:
               --annotation "org.opencontainers.image.source=${SOURCE_URL}" \
               --annotation "org.opencontainers.image.revision=${SOURCE_REVISION}" \
               --annotation "org.opencontainers.image.version=${RELEASE_TAG}" \
-              --annotation "org.opencontainers.image.description=Polymock native executable for ${target}" \
+              --annotation "org.opencontainers.image.description=PolyMock native executable for ${target}" \
               "${archive}:${media_type}"
           done
       - name: Create the tag and GitHub Release
@@ -195,5 +195,5 @@ jobs:
             polymock-macos-arm64.tar.gz \
             polymock-macos-x86_64.tar.gz \
             --target "$GITHUB_SHA" \
-            --title "Polymock $RELEASE_TAG" \
+            --title "PolyMock $RELEASE_TAG" \
             --generate-notes

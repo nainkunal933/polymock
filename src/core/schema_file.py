@@ -1,7 +1,7 @@
 """Machine-readable project schema written by the host agent during analysis.
 
 `.polymock/schema.json` is the structured companion to `.polymock/schema.md`.
-It records only what Polymock code needs to generate and populate data for any
+It records only what PolyMock code needs to generate and populate data for any
 target: each database's classification and targets, plus each target's create
 procedures, keys, and relationships. The models
 here are the contract: their JSON Schema is rendered into the analysis prompt,
