@@ -84,7 +84,7 @@ jobs:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
           uv version "$VERSION" --no-sync --directory src
-          for manifest in src/.claude-plugin/plugin.json src/.codex-plugin/plugin.json; do
+          for manifest in src/.claude-plugin/plugin.json src/plugin.json; do
             updated=$(jq --arg version "$VERSION" '.version = $version' "$manifest")
             printf '%s\n' "$updated" > "$manifest"
           done
@@ -94,7 +94,7 @@ jobs:
         env:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
-          files=(src/pyproject.toml src/uv.lock src/.claude-plugin/plugin.json src/.codex-plugin/plugin.json)
+          files=(src/pyproject.toml src/uv.lock src/.claude-plugin/plugin.json src/plugin.json)
           if git diff --quiet -- "${files[@]}"; then
             echo "Already at $VERSION."
             exit 0
@@ -111,7 +111,7 @@ jobs:
           project=$(uv version --short --directory src)
           echo "src/pyproject.toml: $project"
           status=0
-          for manifest in src/.claude-plugin/plugin.json src/.codex-plugin/plugin.json; do
+          for manifest in src/.claude-plugin/plugin.json src/plugin.json; do
             version=$(jq -r '.version // "missing"' "$manifest")
             echo "$manifest: $version"
             if [[ "$version" != "$project" ]]; then

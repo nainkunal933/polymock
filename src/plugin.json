@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "polymock",
+  "version": "0.3.5",
+  "description": "Generate synthetic sandbox data and populate SQL Server running in Docker.",
+  "author": {
+    "name": "nainkunal933"
+  },
+  "homepage": "https://github.com/nainkunal933/polymock",
+  "repository": "https://github.com/nainkunal933/polymock",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "PolyMock",
+        "composerIcon": "./assets/icon.png"
+      }
+    }
+  }
+}
