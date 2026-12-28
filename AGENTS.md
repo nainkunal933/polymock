@@ -11,9 +11,13 @@ Python 3.12 or newer and uv 0.12.23 or newer.
 `src/` is also the plugin folder: Claude Code and Codex install only its contents.
 The root `.claude-plugin/marketplace.json` (Claude Code) and
 `.agents/plugins/marketplace.json` (Codex) point to it. Keep everything
-the server needs at runtime inside `src/`, including both `plugin.json` manifests,
+the server needs at runtime inside `src/`, including the manifests,
 `pyproject.toml`, `uv.lock`, and `LICENSE.txt` (a copy of the root file; keep them
 identical). Files elsewhere are not part of an installed plugin.
+Claude Code reads `src/.claude-plugin/plugin.json`. Codex reads the portable Agent
+Plugins files: `src/plugin.json` for metadata and `src/mcp.json` for the launch
+command. Codex expands `${PLUGIN_ROOT}` in `mcp.json` but not in the older
+`.codex-plugin/plugin.json` format, so do not reintroduce that file.
 
 - `src/main.py` starts the MCP server directly.
   There is no interactive CLI or subcommand parser.
