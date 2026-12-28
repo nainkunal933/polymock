@@ -14,7 +14,7 @@
         "--locked",
         "--project",
         "${PLUGIN_ROOT}",
-        "${PLUGIN_ROOT}/src/main.py"
+        "${PLUGIN_ROOT}/main.py"
       ]
     }
   }

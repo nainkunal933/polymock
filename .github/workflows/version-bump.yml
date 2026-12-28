@@ -40,7 +40,7 @@ jobs:
           ssh-key: ${{ secrets.VERSION_BUMP_DEPLOY_KEY }}
       - uses: actions/setup-python@v5
         with:
-          python-version-file: .python-version
+          python-version-file: src/.python-version
       - name: Install uv
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
@@ -65,7 +65,9 @@ jobs:
           # Calculate in a copy of its pyproject.toml, leaving the PR's files alone.
           mkdir -p "$RUNNER_TEMP/main"
           git fetch --quiet --depth=1 origin main
-          git show FETCH_HEAD:pyproject.toml > "$RUNNER_TEMP/main/pyproject.toml"
+          # Fall back to the root, where main kept the file before it moved to src/.
+          { git show FETCH_HEAD:src/pyproject.toml 2>/dev/null || git show FETCH_HEAD:pyproject.toml; } \
+            > "$RUNNER_TEMP/main/pyproject.toml"
           current=$(uv version --short --directory "$RUNNER_TEMP/main")
           uv version --bump "$level" --frozen --directory "$RUNNER_TEMP/main"
           next=$(uv version --short --directory "$RUNNER_TEMP/main")
@@ -81,8 +83,8 @@ jobs:
         env:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
-          uv version "$VERSION" --no-sync
-          for manifest in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+          uv version "$VERSION" --no-sync --directory src
+          for manifest in src/.claude-plugin/plugin.json src/.codex-plugin/plugin.json; do
             updated=$(jq --arg version "$VERSION" '.version = $version' "$manifest")
             printf '%s\n' "$updated" > "$manifest"
           done
@@ -92,7 +94,7 @@ jobs:
         env:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
-          files=(pyproject.toml uv.lock .claude-plugin/plugin.json .codex-plugin/plugin.json)
+          files=(src/pyproject.toml src/uv.lock src/.claude-plugin/plugin.json src/.codex-plugin/plugin.json)
           if git diff --quiet -- "${files[@]}"; then
             echo "Already at $VERSION."
             exit 0
@@ -102,18 +104,18 @@ jobs:
           git commit -m "Bump version to $VERSION" -- "${files[@]}"
           git push
       - name: Check uv.lock matches pyproject.toml
-        run: uv sync --locked
+        run: uv sync --locked --directory src
       - name: Check plugin versions match pyproject.toml
         shell: bash
         run: |
-          project=$(uv version --short)
-          echo "pyproject.toml: $project"
+          project=$(uv version --short --directory src)
+          echo "src/pyproject.toml: $project"
           status=0
-          for manifest in .claude-plugin/plugin.json .codex-plugin/plugin.json; do
+          for manifest in src/.claude-plugin/plugin.json src/.codex-plugin/plugin.json; do
             version=$(jq -r '.version // "missing"' "$manifest")
             echo "$manifest: $version"
             if [[ "$version" != "$project" ]]; then
-              echo "::error file=$manifest::Version is $version, but pyproject.toml has $project."
+              echo "::error file=$manifest::Version is $version, but src/pyproject.toml has $project."
               status=1
             fi
           done
@@ -121,13 +123,13 @@ jobs:
       - name: Check the version is higher than main
         shell: bash
         run: |
-          project=$(uv version --short)
+          project=$(uv version --short --directory src)
           git fetch --quiet --depth=1 origin main
-          main=$(git show FETCH_HEAD:pyproject.toml |
+          main=$({ git show FETCH_HEAD:src/pyproject.toml 2>/dev/null || git show FETCH_HEAD:pyproject.toml; } |
             python -c "import sys, tomllib; print(tomllib.load(sys.stdin.buffer)['project']['version'])")
           echo "main: $main, this PR: $project"
           highest=$(printf '%s\n' "$main" "$project" | sort -V | tail -n 1)
           if [[ "$project" == "$main" || "$project" != "$highest" ]]; then
-            echo "::error file=pyproject.toml::Version $project must be higher than $main on main."
+            echo "::error file=src/pyproject.toml::Version $project must be higher than $main on main."
             exit 1
           fi

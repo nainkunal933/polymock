@@ -5,8 +5,15 @@ This file applies to the entire repository. Keep it aligned with the code.
 ## Project and architecture
 
 PolyMock is a local MCP server for preparing sandbox data.
-Python 3.12 is selected by `.python-version`; `pyproject.toml` requires Python
-3.12 or newer and uv 0.12.23 or newer.
+Python 3.12 is selected by `src/.python-version`; `src/pyproject.toml` requires
+Python 3.12 or newer and uv 0.12.23 or newer.
+
+`src/` is also the plugin folder: Claude Code and Codex install only its contents.
+The root `.claude-plugin/marketplace.json` (Claude Code) and
+`.agents/plugins/marketplace.json` (Codex) point to it. Keep everything
+the server needs at runtime inside `src/`, including both `plugin.json` manifests,
+`pyproject.toml`, `uv.lock`, and `LICENSE.txt` (a copy of the root file; keep them
+identical). Files elsewhere are not part of an installed plugin.
 
 - `src/main.py` starts the MCP server directly.
   There is no interactive CLI or subcommand parser.
@@ -37,12 +44,12 @@ Python 3.12 is selected by `.python-version`; `pyproject.toml` requires Python
 
 Run these from the repository root. Use the project's environment; when IDE
 interpreter tools are available, check the configured interpreter before invoking
-Python tooling. Dependencies and versions are defined in `pyproject.toml` and
-`uv.lock`. Keep both consistent when intentionally changing dependencies.
+Python tooling. Dependencies and versions are defined in
+`src/pyproject.toml` and `src/uv.lock`. Keep both consistent when intentionally changing dependencies.
 
 ```sh
-uv sync --locked
-uv run --locked src/main.py
+uv sync --directory src --locked
+uv run --project src --locked src/main.py
 ```
 
 Running `src/main.py` starts the long-running STDIO MCP server without arguments.
@@ -52,16 +59,16 @@ a session and list its tools for an unattended smoke check.
 To build and check the standalone executable:
 
 ```sh
-uv sync --locked --group build
-uv pip check
-uv run --locked --group build scripts/build.py
+uv sync --directory src --locked --group build
+uv pip check --directory src
+uv run --project src --locked --group build scripts/build.py
 ```
 
 The executable is `dist/polymock` on Linux/macOS and `dist/polymock.exe` on
 Windows. The executable starts the MCP server directly without arguments. The
 build script accepts `--output-dir PATH`. Keep path handling and packaging portable
 across platforms. Windows builds embed `assets/icon.ico`; `assets/icon.svg` is the
-icon source, and `assets/icon.png` is a 512px render of it.
+icon source, and `src/assets/icon.png` is a 512px render of it.
 
 ## Inventory and MCP contracts
 
@@ -270,8 +277,8 @@ icon source, and `assets/icon.png` is a 512px render of it.
   build when relevant. Documentation-only changes do not require rebuilding the
   executable.
 - PR CI sets the version from the PR's `release:*` label (default patch) and commits
-  it to `pyproject.toml`, `uv.lock`, and both `plugin.json` files, so do not bump
-  versions by hand. It then checks that those versions match and are higher than `main`'s,
+  it to `pyproject.toml`, `uv.lock`, and both `plugin.json` files, all under `src/`,
+  so do not bump versions by hand. It then checks that those versions match and are higher than `main`'s,
   checks dependencies, and builds native executables for Linux x86_64,
   Windows x86_64, and macOS arm64/x86_64. Release automation runs on `main`; follow
   `CONTRIBUTING.md` for release labels and versioning.

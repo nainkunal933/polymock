@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "polymock",
-      "source": "./",
+      "source": "./src",
       "description": "Generate synthetic sandbox data and populate SQL Server running in Docker."
     }
   ]

@@ -1,0 +1,20 @@
+{
+  "name": "polymock-marketplace",
+  "interface": {
+    "displayName": "PolyMock"
+  },
+  "plugins": [
+    {
+      "name": "polymock",
+      "source": {
+        "source": "local",
+        "path": "./src"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
