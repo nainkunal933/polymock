@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use Polymock, please cite it as below."
-title: "Polymock"
+message: "If you use PolyMock, please cite it as below."
+title: "PolyMock"
 type: software
 abstract: "A local MCP server that generates synthetic sandbox data for databases."
 authors:

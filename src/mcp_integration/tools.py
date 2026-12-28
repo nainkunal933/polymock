@@ -1,4 +1,4 @@
-"""Tools exposed by the Polymock MCP server."""
+"""Tools exposed by the PolyMock MCP server."""
 
 from datetime import datetime, timezone
 from pathlib import Path

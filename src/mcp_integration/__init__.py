@@ -1,4 +1,4 @@
-"""MCP server integration for Polymock."""
+"""MCP server integration for PolyMock."""
 
 from .server import PolymockMCPServer
 

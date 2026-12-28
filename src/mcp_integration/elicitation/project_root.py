@@ -29,7 +29,7 @@ class ProjectRootInput(BaseModel):
     project_root: str = Field(
         description=(
             "Relative or absolute path to an existing project directory on the "
-            "machine running Polymock. Relative paths start from the current folder."
+            "machine running PolyMock. Relative paths start from the current folder."
         )
     )
 

@@ -3,7 +3,7 @@
   "version": "0.3.2",
   "description": "Generate synthetic sandbox data and populate SQL Server running in Docker.",
   "interface": {
-    "displayName": "Polymock",
+    "displayName": "PolyMock",
     "composerIcon": "./assets/icon.png"
   },
   "mcpServers": {

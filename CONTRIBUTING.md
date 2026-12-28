@@ -1,4 +1,4 @@
-# Contributing to Polymock
+# Contributing to PolyMock
 
 ## Claude Code plugin
 
@@ -11,13 +11,25 @@ claude plugin install polymock@polymock-marketplace
 ```
 
 To check local changes, run `claude plugin validate .` and
-`claude --plugin-dir .` from the Polymock checkout. Confirm the server is
+`claude --plugin-dir .` from the PolyMock checkout. Confirm the server is
 connected with `/mcp`. From a separate project, pass the absolute path to
-the Polymock checkout to `--plugin-dir`.
+the PolyMock checkout to `--plugin-dir`.
 
 CI updates the plugin versions on each PR; see [Releases](#releases).
 For the official directory, submit the repository root as a **Plugin bundle**
 through the [Claude developer portal](https://claude.ai/directory/manage).
+
+## Build an executable
+
+```sh
+uv sync --locked --group build
+uv run --locked --group build scripts/build.py
+```
+
+This creates `dist/polymock` (Linux/macOS) or `dist/polymock.exe` (Windows) for
+the current platform. Use `--output-dir PATH` to change the destination. To check
+that it starts, run it with no arguments: it writes a startup message to stderr,
+then waits for MCP requests. Press Ctrl+C to stop.
 
 ## Automated native builds
 
