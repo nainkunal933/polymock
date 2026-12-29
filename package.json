@@ -1,0 +1,21 @@
+{
+  "name": "opencode-polymock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Polymock MCP plugin for OpenCode.",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./opencode-plugin.js",
+  "files": [
+    "opencode-plugin.js",
+    ".python-version",
+    "pyproject.toml",
+    "uv.lock",
+    "src/**/*.py",
+    "src/core/.schemaignore",
+    "src/core/prompts/"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.6.6"
+  }
+}
