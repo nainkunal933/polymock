@@ -1,0 +1,90 @@
+name: Sanity tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanity-test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Test analyze command
+    # Fork PRs do not receive the Anthropic secret.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        # Every command below runs from the example project.
+        working-directory: examples/blog/msql
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@v4
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: '0.12.23'
+      - name: Install the Claude CLI
+        run: |
+          npm install --global @anthropic-ai/claude-code@2.1.358
+          claude --version
+      - name: Show the example project
+        run: |
+          pwd
+          ls -A
+      # The marketplace is the checkout itself, so this installs the PR's code.
+      - name: Install PolyMock in the Claude CLI
+        run: |
+          claude plugin marketplace add "$GITHUB_WORKSPACE"
+          claude plugin install polymock@polymock-marketplace
+          claude plugin list
+      - name: Analyze the schema
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: >-
+            Use PolyMock to analyze the database schema of this project.
+            Follow the instructions it returns and write both schema files.
+          # analyze asks which folder to use. Nobody can answer in CI, so this hook does.
+          SETTINGS: |
+            {"hooks": {"Elicitation": [{"hooks": [{
+              "type": "command",
+              "command": "echo '{\"hookSpecificOutput\": {\"hookEventName\": \"Elicitation\", \"action\": \"accept\", \"content\": {\"choice\": \"Use current folder\"}}}'"
+            }]}]}}
+        run: |
+          claude -p "$PROMPT" \
+            --model haiku \
+            --max-turns 60 \
+            --max-budget-usd 1 \
+            --settings "$SETTINGS" \
+            --allowedTools "mcp__plugin_polymock_polymock__analyze,Read,Glob,Grep,Write,Edit" \
+            --output-format json > "$RUNNER_TEMP/analyze.json" || true
+          jq '{is_error, subtype, num_turns, total_cost_usd, result}' "$RUNNER_TEMP/analyze.json"
+          jq -e '.is_error == false' "$RUNNER_TEMP/analyze.json" > /dev/null
+      - name: Show the schema files
+        if: always()
+        run: |
+          for file in .polymock/schema.md .polymock/schema.json; do
+            echo "::group::$file"
+            cat "$file" || echo "::error::$file was not written."
+            printf '\n::endgroup::\n'
+          done
+      - name: Check the schema files
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: |
+          test -s .polymock/schema.md
+          uv run --project "$GITHUB_WORKSPACE/src" --locked python - <<'PY'
+          from pathlib import Path
+          from core import generation_candidates, load_project_schema
+
+          found = {c.name: len(c.database.targets[c.name].foreign_keys)
+                   for c in generation_candidates(load_project_schema(Path.cwd()))}
+          expected = {"dbo.User": 0, "dbo.Post": 0, "dbo.Comment": 2, "dbo.Interaction": 2}
+          print("Foreign keys per table:", found)
+          if found != expected:
+              raise SystemExit(f"Expected {expected}")
+          PY
