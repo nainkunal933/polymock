@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "databases": [
+    {
+      "database": "Blog",
+      "data_model": "relational",
+      "engine": "SQL Server",
+      "targets": {
+        "dbo.Post": {
+          "create_procedures": [
+            "data/procedures/Post_Create.sql"
+          ],
+          "primary_key": [
+            "PostID"
+          ],
+          "foreign_keys": []
+        },
+        "dbo.User": {
+          "create_procedures": [
+            "data/procedures/User_Create.sql"
+          ],
+          "primary_key": [
+            "UserID"
+          ],
+          "foreign_keys": []
+        },
+        "dbo.Comment": {
+          "create_procedures": [
+            "data/procedures/Comment_Create.sql"
+          ],
+          "primary_key": [
+            "CommentID"
+          ],
+          "foreign_keys": [
+            {
+              "columns": [
+                "PostID"
+              ],
+              "references": "dbo.Post",
+              "references_database": "Blog",
+              "referenced_columns": [
+                "PostID"
+              ],
+              "parameters": [
+                "PostID"
+              ],
+              "nullable": true,
+              "declared": true
+            },
+            {
+              "columns": [
+                "UserID"
+              ],
+              "references": "dbo.User",
+              "references_database": "Blog",
+              "referenced_columns": [
+                "UserID"
+              ],
+              "parameters": [
+                "UserID"
+              ],
+              "nullable": true,
+              "declared": true
+            }
+          ]
+        },
+        "dbo.Interaction": {
+          "create_procedures": [
+            "data/procedures/Interaction_Create.sql"
+          ],
+          "primary_key": [
+            "InteractionID"
+          ],
+          "foreign_keys": [
+            {
+              "columns": [
+                "UserID"
+              ],
+              "references": "dbo.User",
+              "references_database": "Blog",
+              "referenced_columns": [
+                "UserID"
+              ],
+              "parameters": [
+                "UserID"
+              ],
+              "nullable": true,
+              "declared": true
+            },
+            {
+              "columns": [
+                "PostID"
+              ],
+              "references": "dbo.Post",
+              "references_database": "Blog",
+              "referenced_columns": [
+                "PostID"
+              ],
+              "parameters": [
+                "PostID"
+              ],
+              "nullable": true,
+              "declared": true
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
