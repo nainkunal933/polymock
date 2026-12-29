@@ -43,6 +43,8 @@ command. Codex expands `${PLUGIN_ROOT}` in `mcp.json` but not in the older
   `uv run --locked data/create_collections.py` to initialize a running MongoDB
   instance. Docker installs the same locked dependencies; Python and PyMongo are
   bundled in the image.
+- `tests/sanity/blog/project/` is the project used by the **Sanity tests** workflow. It
+  is a copy of `examples/blog/msql`, so example edits cannot break the tests.
 
 ## Development commands
 
@@ -267,8 +269,9 @@ icon source, and `src/assets/icon.png` is a 512px render of it.
 
 ## Validation and delivery
 
-- There is currently no committed automated test suite or configured lint/type
-  checker. Do not claim a test or lint command exists without checking configuration.
+- The **Sanity tests** workflow runs `analyze` through the Claude CLI on same-repo PRs.
+  There is no other committed test suite, and no configured lint/type checker. Do not
+  claim a test or lint command exists without checking configuration.
 - Run checks proportionate to the change and report what passed or could not run.
   Use `git diff --check` for whitespace validation and review the final diff.
 - For inventory changes, smoke-check eligible and ineligible extensions, uppercase

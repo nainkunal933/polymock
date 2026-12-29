@@ -219,5 +219,6 @@ __marimo__/
 
 # PolyMock artifacts generated in example projects.
 /examples/**/.polymock/
+/tests/**/.polymock/
 # Preserve the exclusion for existing artifacts from the previous project name.
 /examples/**/.sandboxer/
