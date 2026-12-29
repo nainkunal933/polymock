@@ -1,23 +1,32 @@
 # Contributing to PolyMock
 
-## Claude Code plugin
+## Run your local code
 
-Install uv 0.12.23 or newer and make sure `uv` is on Claude Code's `PATH`.
-Run Claude Code from the project you want to seed.
+With uv 0.12.23 or newer, run one of these from the root of the checkout:
 
 ```sh
-claude plugin marketplace add nainkunal933/polymock
-claude plugin install polymock@polymock-marketplace
+# Claude Code
+claude mcp add polymock-dev -- uv run --locked --project "$PWD/src" "$PWD/src/main.py"
+
+# Codex
+codex mcp add polymock-dev -- uv run --locked --project "$PWD/src" "$PWD/src/main.py"
 ```
 
-To check local changes, run `claude plugin validate ./src` and
-`claude --plugin-dir ./src` from the PolyMock checkout. Confirm the server is
-connected with `/mcp`. From a separate project, pass the absolute path to
-the PolyMock checkout's `src` folder to `--plugin-dir`.
+Start a new session and check the connection with `/mcp`. To load later code changes,
+reconnect `polymock-dev` from `/mcp` in Claude Code, or start a new Codex session.
 
-CI updates the plugin versions on each PR; see [Releases](#releases).
-For the official directory, submit the `src` folder as a **Plugin bundle**
-through the [Claude developer portal](https://claude.ai/directory/manage).
+## Update the installed plugin
+
+Run the commands for your tool, then start a new session:
+
+```sh
+# Claude Code
+claude plugin marketplace update polymock-marketplace
+claude plugin update polymock@polymock-marketplace
+
+# Codex
+codex plugin marketplace upgrade polymock-marketplace
+```
 
 ## Build an executable
 

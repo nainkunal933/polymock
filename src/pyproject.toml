@@ -1,6 +1,6 @@
 [project]
 name = "polymock"
-version = "0.3.7"
+version = "0.3.8"
 description = "A local MCP server that generates data for your sandbox."
 requires-python = ">=3.12"
 license = "MIT"
