@@ -24,24 +24,8 @@ jobs:
     steps:
       - name: Check out the PR
         uses: actions/checkout@v4
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: '0.12.23'
-      - name: Install the Claude CLI
-        run: |
-          npm install --global @anthropic-ai/claude-code@2.1.358
-          claude --version
-      - name: Show the test project
-        run: |
-          pwd
-          ls -A
-      # The marketplace is the checkout itself, so this installs the PR's code.
-      - name: Install PolyMock in the Claude CLI
-        run: |
-          claude plugin marketplace add "$GITHUB_WORKSPACE"
-          claude plugin install polymock@polymock-marketplace
-          claude plugin list
+      - name: Set up PolyMock
+        uses: ./.github/actions/setup-polymock
       - name: Analyze the schema
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -81,3 +65,57 @@ jobs:
         run: >-
           uv run --project "$GITHUB_WORKSPACE/src" --locked
           ../../compare_schema.py .polymock/schema.json ../schema/schema.json
+
+  generate:
+    name: Test generate tool (${{ matrix.target }})
+    # Fork PRs do not receive the Anthropic secret.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # expected lists each population script, parents first, and its row count.
+        include:
+          - target: dbo.User
+            expected: |
+              01_User_Create_Populate.sql:100
+          - target: dbo.Comment
+            expected: |
+              01_Post_Create_Populate.sql:100
+              02_User_Create_Populate.sql:100
+              03_Comment_Create_Populate.sql:100
+    defaults:
+      run:
+        working-directory: tests/sanity/blog/project
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@v4
+      - name: Set up PolyMock
+        uses: ./.github/actions/setup-polymock
+      # Start from the saved schema, so this test does not depend on analyze.
+      - name: Copy the saved schema
+        run: |
+          mkdir -p .polymock
+          cp ../schema/schema.json .polymock/
+      # Only generate is allowed, so Claude cannot write the files itself.
+      - name: Generate the data
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          claude -p "Use PolyMock to generate 100 records for $TARGET. The project root is $PWD and it is already analyzed." \
+            --model haiku \
+            --max-turns 10 \
+            --max-budget-usd 1 \
+            --allowedTools "mcp__plugin_polymock_polymock__generate" \
+            --output-format json > "$RUNNER_TEMP/generate.json" || true
+          jq '{is_error, subtype, num_turns, total_cost_usd, result}' "$RUNNER_TEMP/generate.json"
+          jq -e '.is_error == false' "$RUNNER_TEMP/generate.json" > /dev/null
+      - name: Check the population scripts
+        env:
+          EXPECTED: ${{ matrix.expected }}
+        run: |
+          cd .polymock/generate/*/
+          cat logs.txt
+          grep -cH '^ *EXEC ' *_Populate.sql | diff <(printf '%s' "$EXPECTED") -

@@ -1,0 +1,22 @@
+name: Set up PolyMock
+description: Install uv, the Claude CLI, and PolyMock from this checkout.
+
+runs:
+  using: composite
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      with:
+        version: '0.12.23'
+    - name: Install the Claude CLI
+      shell: bash
+      run: |
+        npm install --global @anthropic-ai/claude-code@2.1.358
+        claude --version
+    # The marketplace is the checkout itself, so this installs the PR's code.
+    - name: Install PolyMock in the Claude CLI
+      shell: bash
+      run: |
+        claude plugin marketplace add "$GITHUB_WORKSPACE"
+        claude plugin install polymock@polymock-marketplace
+        claude plugin list
