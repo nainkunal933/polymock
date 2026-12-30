@@ -64,7 +64,7 @@ jobs:
       - name: Compare schema.json with the saved schema
         run: >-
           uv run --project "$GITHUB_WORKSPACE/src" --locked
-          ../../compare_schema.py .polymock/schema.json ../schema/schema.json
+          "$GITHUB_WORKSPACE/.github/scripts/compare_schema.py" .polymock/schema.json ../schema/schema.json
 
   generate:
     name: Test generate tool (${{ matrix.target }})
@@ -102,9 +102,14 @@ jobs:
       - name: Generate the data
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          TARGET: ${{ matrix.target }}
+          PROMPT: >-
+            Use PolyMock to generate 100 records for ${{ matrix.target }}. This project
+            is already analyzed. You must call the PolyMock generate tool. This tests the
+            generate tool, so do not take shortcuts: do not search for, read, or copy
+            existing generated files, including those in ../artifacts. If the generate
+            tool is unavailable or fails, stop and report the error.
         run: |
-          claude -p "Use PolyMock to generate 100 records for $TARGET. The project root is $PWD and it is already analyzed." \
+          claude -p "$PROMPT The project root is $PWD." \
             --model haiku \
             --max-turns 10 \
             --max-budget-usd 1 \
