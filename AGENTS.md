@@ -272,8 +272,8 @@ icon source, and `src/assets/icon.png` is a 512px render of it.
 
 ## Validation and delivery
 
-- The **Sanity tests** workflow runs `analyze` and `generate` through the Claude CLI on
-  same-repo PRs. Its jobs share `.github/actions/setup-polymock`.
+- The **Sanity tests** workflow runs `analyze`, `generate`, and `populate` through the Claude
+  CLI on same-repo PRs. Its jobs share `.github/actions/setup-polymock`.
   There is no other committed test suite, and no configured lint/type checker. Do not
   claim a test or lint command exists without checking configuration.
 - Run checks proportionate to the change and report what passed or could not run.
