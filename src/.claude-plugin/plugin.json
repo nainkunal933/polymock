@@ -1,6 +1,6 @@
 {
   "name": "polymock",
-  "version": "0.3.12",
+  "version": "0.3.13",
   "description": "Generate synthetic sandbox data and populate SQL Server running in Docker.",
   "author": {
     "name": "nainkunal933"

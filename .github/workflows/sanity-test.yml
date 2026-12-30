@@ -124,3 +124,65 @@ jobs:
           cd .polymock/generate/*/
           cat logs.txt
           grep -cH '^ *EXEC ' *_Populate.sql | diff <(printf '%s' "$EXPECTED") -
+
+  populate:
+    name: Test populate tool
+    # Fork PRs do not receive the Anthropic secret.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/sanity/blog/project
+    steps:
+      - name: Check out the PR
+        uses: actions/checkout@v4
+      - name: Set up PolyMock
+        uses: ./.github/actions/setup-polymock
+      - name: Start the blog database
+        run: |
+          docker build --quiet --tag polymock-sanity .
+          export MSSQL_SA_PASSWORD="Pm1!$(openssl rand -hex 12)"
+          docker run --detach --name polymock-sanity \
+            --env ACCEPT_EULA=Y --env MSSQL_SA_PASSWORD polymock-sanity
+          for _ in {1..60}; do
+            if docker logs polymock-sanity 2>&1 | grep "tables are ready"; then exit 0; fi
+            sleep 2
+          done
+          docker logs polymock-sanity
+          exit 1
+      # Start from the saved script, so this test does not depend on generate.
+      - name: Copy the saved population script
+        run: |
+          mkdir -p .polymock/generate/saved
+          cp ../artifacts/01_User_Create_Populate.sql .polymock/generate/saved/
+      # Only populate is allowed, so Claude cannot load the data itself.
+      - name: Populate the database
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: >-
+            Use PolyMock to populate the Blog database. You must call the PolyMock
+            populate tool. If it is unavailable or fails, stop and report the error.
+          # populate asks for a Docker context, then a container. This hook answers both.
+          SETTINGS: |
+            {"hooks": {"Elicitation": [{"hooks": [{
+              "type": "command",
+              "command": "jq '{hookSpecificOutput: {hookEventName: \"Elicitation\", action: \"accept\", content: {choice: (if .message | startswith(\"Choose the target container\") then \"polymock-sanity\" else \"default\" end)}}}'"
+            }]}]}}
+        run: |
+          claude -p "$PROMPT The project root is $PWD and the run_dir is $PWD/.polymock/generate/saved." \
+            --model haiku \
+            --max-turns 10 \
+            --max-budget-usd 1 \
+            --settings "$SETTINGS" \
+            --allowedTools "mcp__plugin_polymock_polymock__populate" \
+            --output-format json > "$RUNNER_TEMP/populate.json" || true
+          jq '{is_error, subtype, num_turns, total_cost_usd, result}' "$RUNNER_TEMP/populate.json"
+          jq -e '.is_error == false' "$RUNNER_TEMP/populate.json" > /dev/null
+      - name: Check the number of users
+        run: |
+          users=$(docker exec polymock-sanity bash -c 'SQLCMDPASSWORD=$MSSQL_SA_PASSWORD \
+            /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -d Blog -h -1 -W \
+            -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.[User]"')
+          echo "Users: $users"
+          test "$users" = 100
