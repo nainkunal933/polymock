@@ -77,3 +77,7 @@ jobs:
             cat "$file" || echo "::error::$file was not written."
             printf '\n::endgroup::\n'
           done
+      - name: Compare schema.json with the saved schema
+        run: >-
+          uv run --project "$GITHUB_WORKSPACE/src" --locked
+          ../../compare_schema.py .polymock/schema.json ../schema/schema.json
