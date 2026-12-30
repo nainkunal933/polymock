@@ -45,7 +45,7 @@ command. Codex expands `${PLUGIN_ROOT}` in `mcp.json` but not in the older
   bundled in the image.
 - `tests/sanity/blog/project/` is the project used by the **Sanity tests** workflow. It
   is a copy of `examples/blog/msql`, so example edits cannot break the tests.
-  `tests/sanity/compare_schema.py` compares the `schema.json` written in that test with
+  `.github/scripts/compare_schema.py` compares the `schema.json` written in that test with
   the reviewed `tests/sanity/blog/schema/schema.json`. It ignores order and descriptive
   values. Never compare `schema.md`, whose wording varies between models.
 
