@@ -1,0 +1,51 @@
+name: Benchmark
+
+on:
+  schedule:
+    # Fridays at 9 AM Pacific.
+    - cron: '0 9 * * 5'
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark
+
+jobs:
+  without-polymock:
+    name: Generate users without PolyMock
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+      # PolyMock is not installed, because this measures Claude on its own.
+      - name: Install the Claude CLI
+        run: |
+          npm install --global @anthropic-ai/claude-code@2.1.358
+          claude --version
+      # Work on a copy, so Claude does not see PolyMock's code or the saved test files.
+      - name: Copy the blog schema
+        run: cp -R tests/sanity/blog/project/data "$RUNNER_TEMP/data"
+      - name: Generate 100 users
+        working-directory: ${{ runner.temp }}/data
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: >-
+            Generate 100 users for the SQL Server database defined in this folder.
+            Write a SQL script named users.sql that inserts them into dbo.User. Do not
+            use or call the existing stored procedures in the procedures folder.
+        run: |
+          claude -p "$PROMPT" \
+            --model haiku \
+            --max-turns 60 \
+            --max-budget-usd 1 \
+            --allowedTools "Read,Glob,Grep,Write,Edit,Bash(python3 *)" \
+            --output-format json > "$RUNNER_TEMP/users.json" || true
+          jq '{is_error, subtype, num_turns, duration_ms, total_cost_usd, usage, result}' "$RUNNER_TEMP/users.json"
+          jq -e '.is_error == false' "$RUNNER_TEMP/users.json" > /dev/null
+      - name: Show the generated users
+        working-directory: ${{ runner.temp }}/data
+        run: cat users.sql
