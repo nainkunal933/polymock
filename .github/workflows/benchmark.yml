@@ -43,9 +43,21 @@ jobs:
             --max-turns 60 \
             --max-budget-usd 1 \
             --allowedTools "Read,Glob,Grep,Write,Edit,Bash(python3 *)" \
-            --output-format json > "$RUNNER_TEMP/users.json" || true
+            --output-format stream-json --verbose > "$RUNNER_TEMP/session.jsonl" || true
+          # The last line of the session is its summary, with the tokens, cost, and time.
+          tail -n 1 "$RUNNER_TEMP/session.jsonl" > "$RUNNER_TEMP/users.json"
           jq '{is_error, subtype, num_turns, duration_ms, total_cost_usd, usage, result}' "$RUNNER_TEMP/users.json"
           jq -e '.is_error == false' "$RUNNER_TEMP/users.json" > /dev/null
-      - name: Show the generated users
-        working-directory: ${{ runner.temp }}/data
-        run: cat users.sql
+      - name: Show the results
+        run: |
+          cat "$RUNNER_TEMP/data/users.sql"
+          cat "$RUNNER_TEMP/users.json"
+      - name: Save the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: without-polymock
+          path: |
+            ${{ runner.temp }}/data/users.sql
+            ${{ runner.temp }}/users.json
+            ${{ runner.temp }}/session.jsonl
